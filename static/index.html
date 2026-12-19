@@ -1,0 +1,2227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SparePulse Nagpur — Industrial Emergency Spare Network</title>
+  <link
+    rel="icon"
+    href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%2312161F'/><path d='M17.5 5L8.5 18h6.5l-1 9L23.5 14H17l.5-9z' fill='%23D9232D'/></svg>"
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Barlow:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Barlow', 'Inter', 'sans-serif'],
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+    if (localStorage.getItem('sparepulse_theme') === 'dark') {
+      document.documentElement.classList.add('dark');
+    }
+  </script>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    html, body {
+      min-height: 100%;
+      background-color: #F4F6F9;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    html.dark, html.dark body {
+      background-color: #0B0E14;
+    }
+    .font-display {
+      font-family: 'Barlow', 'Inter', sans-serif;
+    }
+    #map {
+      min-height: 400px;
+      height: 100%;
+      width: 100%;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    html.dark .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #334155;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+    .leaflet-popup-content-wrapper {
+      border-radius: 0.5rem;
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 12px 24px -6px rgb(18 22 31 / 0.16);
+    }
+    html.dark .leaflet-popup-content-wrapper,
+    html.dark .leaflet-popup-tip {
+      background-color: #12161F;
+      color: #F1F5F9;
+      border-color: #334155;
+    }
+    html.dark .leaflet-popup-close-button {
+      color: #94A3B8;
+    }
+    .leaflet-tile-pane {
+      filter: saturate(0.68) contrast(0.96) brightness(1.03);
+    }
+    html.dark .leaflet-tile-pane {
+      filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%) saturate(75%);
+    }
+    html.dark .leaflet-container {
+      background: #0F141D;
+    }
+    .hero-grid-bg {
+      background-color: #12161F;
+      background-image:
+        radial-gradient(circle at 80% 20%, rgba(217, 35, 45, 0.16), transparent 45%),
+        linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+      background-size: auto, 36px 36px, 36px 36px;
+    }
+  </style>
+</head>
+<body class="bg-[#F4F6F9] dark:bg-[#0B0E14] text-slate-900 dark:text-slate-100 antialiased flex flex-col min-h-screen transition-colors duration-150">
+
+  <!-- Floating Dark/Light Mode Toggle -->
+  <button
+    id="themeToggleBtn"
+    type="button"
+    aria-label="Toggle dark mode"
+    title="Toggle dark mode"
+    class="fixed top-3.5 right-4 z-40 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white/90 dark:bg-[#12161F]/90 backdrop-blur-xs hover:bg-white dark:hover:bg-[#1C222D] text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+  >
+    <span id="themeIconSun" class="hidden inline-flex items-center"><i data-lucide="sun" class="w-4 h-4 text-amber-400"></i></span>
+    <span id="themeIconMoon" class="inline-flex items-center"><i data-lucide="moon" class="w-4 h-4 text-slate-700"></i></span>
+    <span id="themeToggleLabel" class="hidden sm:inline">Dark</span>
+  </button>
+
+  <!-- ==================== VIEW 1: LANDING / ROLE SELECTION ==================== -->
+  <div id="viewLanding" class="flex-1 flex flex-col">
+    <!-- Full-Width Dark Industrial Hero Banner -->
+    <section class="relative overflow-hidden bg-[#0B111A] text-white border-b border-slate-800 min-h-[480px] lg:min-h-[min(82vh,700px)] flex items-center">
+      <img
+        src="/static/hero-engineer.jpg?v=2"
+        alt="Industrial engineer inspecting a precision ball bearing on factory floor"
+        class="absolute inset-0 w-full h-full object-cover object-[75%_15%] lg:object-contain lg:object-right"
+      />
+      <div class="absolute inset-0 bg-gradient-to-r from-[#0B111A] via-[#0B111A]/85 lg:via-[#0B111A]/65 to-transparent"></div>
+      <div class="relative z-10 max-w-screen-2xl w-full mx-auto px-4 sm:px-6 py-12 sm:py-16 lg:py-20">
+        <div class="max-w-2xl">
+          <div class="flex items-center gap-2.5 mb-5">
+            <div class="w-8 h-8 rounded-md bg-[#12161F] flex items-center justify-center relative overflow-hidden border border-slate-700">
+              <div class="absolute left-0 top-0 bottom-0 w-1 bg-[#D9232D]"></div>
+              <i data-lucide="zap" class="w-4 h-4 text-[#D9232D]"></i>
+            </div>
+            <span class="font-display text-lg font-extrabold tracking-tight uppercase text-white">
+              Spare<span class="text-[#D9232D]">Pulse</span>
+            </span>
+            <span class="text-[10px] font-mono uppercase tracking-widest text-slate-400 border border-slate-700 rounded px-2 py-0.5">
+              Nagpur MIDC Grid
+            </span>
+          </div>
+          <div class="inline-flex items-center gap-2.5 mb-4">
+            <span class="w-8 h-1 bg-[#D9232D]"></span>
+            <span class="font-mono text-xs font-semibold uppercase tracking-widest text-[#D9232D]">
+              Industrial Breakdown Response
+            </span>
+          </div>
+          <h1 class="font-display text-3xl sm:text-5xl lg:text-6xl font-extrabold uppercase tracking-tight leading-[1.04] text-white">
+            Zero Downtime.<br />
+            Instant Local Spare Parts.
+          </h1>
+          <p class="mt-4 text-sm sm:text-base text-slate-200 max-w-xl leading-relaxed">
+            Connect stalled production lines in Hingna MIDC, MIHAN, and Butibori directly with nearby factory storerooms, local dealers, and verified repair hubs in minutes.
+          </p>
+
+          <!-- Trust Stats Strip -->
+          <div class="mt-8 pt-6 border-t border-slate-700/80 flex flex-wrap items-center gap-x-6 gap-y-3 text-xs sm:text-sm font-medium text-slate-100">
+            <div class="flex items-center gap-2">
+              <i data-lucide="shield-check" class="w-4 h-4 text-[#D9232D]"></i>
+              <span id="landingUnitsStat">15+ Verified MIDC Units</span>
+            </div>
+            <span class="text-slate-500 hidden sm:inline">&bull;</span>
+            <div class="flex items-center gap-2">
+              <i data-lucide="clock" class="w-4 h-4 text-[#D9232D]"></i>
+              <span>&lt; 25 Min Avg Pickup</span>
+            </div>
+            <span class="text-slate-500 hidden sm:inline">&bull;</span>
+            <div class="flex items-center gap-2">
+              <i data-lucide="sparkles" class="w-4 h-4 text-[#D9232D]"></i>
+              <span>Messy Register AI</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Two Large Role Selection Cards -->
+    <section class="flex-1 max-w-screen-2xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-12">
+      <div class="mb-6">
+        <div class="flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-[#D9232D] font-bold">
+          <span class="w-5 h-0.5 bg-[#D9232D]"></span>
+          <span>Select Operational Portal</span>
+        </div>
+        <h2 class="font-display text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-[#12161F] dark:text-white mt-1">
+          Choose Your Workspace
+        </h2>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Card 1: Factory Engineer -->
+        <div class="bg-white dark:bg-[#12161F] border border-slate-200 dark:border-slate-800 border-t-4 border-t-[#D9232D] dark:border-t-[#D9232D] rounded-lg p-6 sm:p-8 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-6">
+          <div>
+            <div class="flex items-center justify-between gap-3 mb-4">
+              <div class="w-12 h-12 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-100 dark:border-red-900/60 text-[#D9232D] flex items-center justify-center">
+                <i data-lucide="wrench" class="w-6 h-6"></i>
+              </div>
+              <span class="font-mono text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded bg-red-50 dark:bg-red-950/50 text-[#D9232D] border border-red-200 dark:border-red-900/60">
+                Breakdown Buyer
+              </span>
+            </div>
+            <h3 class="font-display text-2xl font-extrabold uppercase tracking-tight text-[#12161F] dark:text-white">
+              I'm a Factory Engineer
+            </h3>
+            <p class="mt-2 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              My machine is down. Find a spare part nearby, search by photo, or broadcast an urgent SOS.
+            </p>
+            <ul class="mt-5 space-y-2 text-xs text-slate-600 dark:text-slate-300 font-medium">
+              <li class="flex items-center gap-2">
+                <i data-lucide="check" class="w-4 h-4 text-[#D9232D] shrink-0"></i>
+                <span>Fuzzy search messy part codes + live Leaflet map pins</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <i data-lucide="check" class="w-4 h-4 text-[#D9232D] shrink-0"></i>
+                <span>Gemini Vision photo lookup for broken components</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <i data-lucide="check" class="w-4 h-4 text-[#D9232D] shrink-0"></i>
+                <span>Broadcast urgent SOS &amp; receive instant Pickup Pass</span>
+              </li>
+            </ul>
+          </div>
+
+          <button
+            id="enterEngineerCardBtn"
+            type="button"
+            class="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-md bg-[#D9232D] hover:bg-[#B91C1C] text-white font-display font-bold uppercase tracking-wider text-sm shadow-xs transition-colors cursor-pointer"
+          >
+            <span>Enter Factory Engineer Portal</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Card 2: Vendor / Supplier -->
+        <div class="bg-white dark:bg-[#12161F] border border-slate-200 dark:border-slate-800 border-t-4 border-t-[#12161F] dark:border-t-slate-400 rounded-lg p-6 sm:p-8 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-6">
+          <div>
+            <div class="flex items-center justify-between gap-3 mb-4">
+              <div class="w-12 h-12 rounded-lg bg-slate-100 dark:bg-[#1C222D] border border-slate-200 dark:border-slate-700 text-[#12161F] dark:text-slate-100 flex items-center justify-center">
+                <i data-lucide="warehouse" class="w-6 h-6"></i>
+              </div>
+              <span class="font-mono text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded bg-slate-100 dark:bg-[#1C222D] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                Stock Supplier
+              </span>
+            </div>
+            <h3 class="font-display text-2xl font-extrabold uppercase tracking-tight text-[#12161F] dark:text-white">
+              I'm a Vendor / Supplier
+            </h3>
+            <p class="mt-2 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              List my messy stock register with AI and respond to live emergency SOS requests from nearby factories.
+            </p>
+            <ul class="mt-5 space-y-2 text-xs text-slate-600 dark:text-slate-300 font-medium">
+              <li class="flex items-center gap-2">
+                <i data-lucide="check" class="w-4 h-4 text-[#12161F] dark:text-slate-300 shrink-0"></i>
+                <span>Upload messy CSV/Excel sheets or handwritten registers</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <i data-lucide="check" class="w-4 h-4 text-[#12161F] dark:text-slate-300 shrink-0"></i>
+                <span>Real-time SSE feed of factory breakdown alerts</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <i data-lucide="check" class="w-4 h-4 text-[#12161F] dark:text-slate-300 shrink-0"></i>
+                <span>Issue verified SP-XXXX Pickup / Borrow Passes in 1 click</span>
+              </li>
+            </ul>
+          </div>
+
+          <button
+            id="enterVendorCardBtn"
+            type="button"
+            class="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-md bg-[#12161F] dark:bg-[#1C222D] hover:bg-[#1C222D] dark:hover:bg-slate-700 text-white border border-transparent dark:border-slate-700 font-display font-bold uppercase tracking-wider text-sm shadow-xs transition-colors cursor-pointer"
+          >
+            <span>Enter Vendor Portal</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== VIEW 2: FACTORY ENGINEER PORTAL ==================== -->
+  <div id="viewEngineer" class="hidden flex-1 flex flex-col">
+    <!-- Clean Dark Sub-Header (#1C222D) -->
+    <section class="bg-[#1C222D] text-white border-b border-slate-800 shrink-0">
+      <div class="max-w-screen-2xl mx-auto px-4 sm:px-6 pr-20 sm:pr-28 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+          <button
+            id="engineerBackHomeBtn"
+            type="button"
+            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-[#12161F] hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-300 hover:text-white transition-colors cursor-pointer"
+          >
+            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+            <span>Switch Portal</span>
+          </button>
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-5 bg-[#D9232D] rounded-xs"></span>
+            <span class="font-display font-bold uppercase tracking-wide text-sm sm:text-base text-white">
+              Factory Engineer Portal
+            </span>
+          </div>
+          <div class="flex items-center gap-2 bg-[#12161F] border border-slate-700 rounded-md px-2.5 py-1.5 text-xs">
+            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-[#D9232D]"></i>
+            <span class="text-slate-400">My Hub:</span>
+            <select id="locationSelect" aria-label="My Location" class="bg-transparent text-white font-semibold focus:outline-none cursor-pointer">
+              <option value="Hingna MIDC" selected class="text-slate-900">Hingna MIDC</option>
+              <option value="MIHAN" class="text-slate-900">MIHAN</option>
+              <option value="Butibori MIDC" class="text-slate-900">Butibori MIDC</option>
+            </select>
+            <span class="text-slate-600">|</span>
+            <select id="clusterFilter" aria-label="Filter by industrial cluster" class="bg-transparent text-slate-300 font-medium focus:outline-none cursor-pointer">
+              <option value="" class="text-slate-900">All Nagpur MIDCs</option>
+              <option value="Hingna MIDC" class="text-slate-900">Only Hingna MIDC</option>
+              <option value="MIHAN" class="text-slate-900">Only MIHAN</option>
+              <option value="Butibori MIDC" class="text-slate-900">Only Butibori MIDC</option>
+            </select>
+          </div>
+        </div>
+
+        <button
+          id="openSosModalBtn"
+          type="button"
+          class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-[#D9232D] hover:bg-[#B91C1C] text-white font-display font-bold uppercase tracking-wider text-xs sm:text-sm shadow-xs transition-colors cursor-pointer shrink-0"
+        >
+          <i data-lucide="radio" class="w-4 h-4"></i>
+          <span>Broadcast Urgent SOS</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Elevated Search Command Bar -->
+    <section class="bg-white dark:bg-[#12161F] border-b border-slate-200 dark:border-slate-800 shrink-0 transition-colors">
+      <div class="max-w-screen-2xl mx-auto px-4 sm:px-6 py-4 space-y-3">
+        <form id="searchForm" class="flex flex-col sm:flex-row gap-2.5">
+          <div class="relative flex-1 flex items-center bg-[#F4F6F9] dark:bg-[#1C222D] rounded-lg border border-slate-300 dark:border-slate-700 focus-within:bg-white dark:focus-within:bg-[#161B26] focus-within:border-[#12161F] dark:focus-within:border-slate-400 focus-within:ring-2 focus-within:ring-[#12161F]/10 transition-all">
+            <span class="pl-3.5 text-slate-400 pointer-events-none">
+              <i data-lucide="search" class="w-4 h-4"></i>
+            </span>
+            <input
+              id="searchInput"
+              type="text"
+              autocomplete="off"
+              placeholder="Search broken part, bearing code, or store shorthand (e.g. 6205 brg, prox sensor, v belt b52)..."
+              class="w-full px-3 py-3 bg-transparent text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-sm font-medium focus:outline-none"
+            />
+            <div class="pr-2 flex items-center gap-1.5 shrink-0">
+              <button
+                id="clearBtn"
+                type="button"
+                class="hidden px-2.5 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-[#12161F] border border-slate-200 dark:border-slate-700 rounded-md cursor-pointer"
+              >
+                Clear
+              </button>
+              <input id="photoSearchInput" type="file" accept="image/*" class="hidden" />
+              <button
+                id="photoSearchBtn"
+                type="button"
+                title="Search by Photo (Gemini Vision)"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#12161F] dark:text-slate-100 bg-white dark:bg-[#12161F] hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md shadow-2xs transition-all cursor-pointer"
+              >
+                <i id="photoSearchIcon" data-lucide="camera" class="w-3.5 h-3.5 text-[#D9232D]"></i>
+                <span id="photoSearchSpinner" class="hidden w-3.5 h-3.5 border-2 border-[#D9232D] border-t-transparent rounded-full animate-spin"></span>
+                <span id="photoSearchLabel">Search by Photo</span>
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg bg-[#12161F] dark:bg-[#D9232D] hover:bg-[#1C222D] dark:hover:bg-[#B91C1C] text-white font-display font-bold uppercase tracking-wider text-sm shadow-xs transition-colors cursor-pointer shrink-0"
+          >
+            <span>Find Spares</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </form>
+
+        <!-- AI Photo Identification Banner -->
+        <div id="aiBanner" class="hidden flex items-center justify-between gap-3 px-4 py-2.5 rounded-lg text-xs font-medium border">
+          <div id="aiBannerText" class="flex items-center gap-2"></div>
+          <button id="aiBannerClose" type="button" class="text-current opacity-60 hover:opacity-100 p-0.5 cursor-pointer" aria-label="Dismiss banner">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Quick-Test Chips -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <span class="text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider text-[11px] mr-1">Quick tests:</span>
+            <button type="button" data-query="6205 brg" class="quick-chip font-mono px-2.5 py-1 rounded bg-[#F4F6F9] dark:bg-[#1C222D] hover:bg-[#D9232D] dark:hover:bg-[#D9232D] hover:text-white hover:border-[#D9232D] text-slate-700 dark:text-slate-200 font-medium border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer">
+              6205 brg
+            </button>
+            <button type="button" data-query="prox sensor" class="quick-chip font-mono px-2.5 py-1 rounded bg-[#F4F6F9] dark:bg-[#1C222D] hover:bg-[#D9232D] dark:hover:bg-[#D9232D] hover:text-white hover:border-[#D9232D] text-slate-700 dark:text-slate-200 font-medium border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer">
+              prox sensor
+            </button>
+            <button type="button" data-query="v belt b52" class="quick-chip font-mono px-2.5 py-1 rounded bg-[#F4F6F9] dark:bg-[#1C222D] hover:bg-[#D9232D] dark:hover:bg-[#D9232D] hover:text-white hover:border-[#D9232D] text-slate-700 dark:text-slate-200 font-medium border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer">
+              v belt b52
+            </button>
+            <button type="button" data-query="solenoid valve" class="quick-chip font-mono px-2.5 py-1 rounded bg-[#F4F6F9] dark:bg-[#1C222D] hover:bg-[#D9232D] dark:hover:bg-[#D9232D] hover:text-white hover:border-[#D9232D] text-slate-700 dark:text-slate-200 font-medium border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer">
+              solenoid valve
+            </button>
+            <button type="button" data-query="25a contactor" class="quick-chip font-mono px-2.5 py-1 rounded bg-[#F4F6F9] dark:bg-[#1C222D] hover:bg-[#D9232D] dark:hover:bg-[#D9232D] hover:text-white hover:border-[#D9232D] text-slate-700 dark:text-slate-200 font-medium border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer">
+              25a contactor
+            </button>
+            <button type="button" data-query="5hp motor" class="quick-chip font-mono px-2.5 py-1 rounded bg-[#F4F6F9] dark:bg-[#1C222D] hover:bg-[#D9232D] dark:hover:bg-[#D9232D] hover:text-white hover:border-[#D9232D] text-slate-700 dark:text-slate-200 font-medium border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer">
+              5hp motor
+            </button>
+          </div>
+          <div id="engineerNetworkStat" class="text-xs font-mono text-slate-500 dark:text-slate-400">
+            15 units &bull; 3 MIDC clusters
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Engineer Split Workspace: Left Ranked Cards + Right Leaflet Map -->
+    <main class="flex-1 max-w-screen-2xl w-full mx-auto px-4 sm:px-6 py-4 flex flex-col lg:flex-row gap-5">
+      <!-- Left: Ranked Match Cards -->
+      <section class="w-full lg:w-[48%] xl:w-[46%] flex flex-col">
+        <div class="pb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 id="resultsTitle" class="font-display text-base font-bold uppercase tracking-tight text-[#12161F] dark:text-white">
+              Nearby Emergency Inventory
+            </h2>
+            <p id="resultsSubtitle" class="text-xs text-slate-500 dark:text-slate-400">
+              Ranked by fuzzy match &amp; distance from Hingna MIDC
+            </p>
+          </div>
+          <span id="resultsCountBadge" class="inline-flex items-center px-2.5 py-1 rounded text-xs font-mono font-bold bg-[#12161F] dark:bg-[#1C222D] text-white border border-transparent dark:border-slate-700">
+            0 matches
+          </span>
+        </div>
+
+        <!-- Live SOS Broadcasting Status Banner -->
+        <div id="sosBroadcastBanner" class="hidden mb-3 px-3.5 py-2.5 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 border-l-4 border-l-[#D9232D] text-slate-900 dark:text-red-100 text-xs font-medium flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="relative flex h-2.5 w-2.5 shrink-0">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#D9232D] opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#D9232D]"></span>
+            </span>
+            <span id="sosBroadcastText" class="truncate">Broadcasting to 15 nearby Nagpur units...</span>
+          </div>
+          <button id="sosBroadcastDismiss" type="button" class="text-slate-500 dark:text-red-300 hover:text-slate-900 dark:hover:text-white p-0.5 cursor-pointer shrink-0" aria-label="Dismiss SOS status">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div id="resultsList" class="space-y-3 lg:max-h-[calc(100vh-310px)] lg:overflow-y-auto custom-scrollbar pr-1">
+          <!-- Cards rendered dynamically -->
+        </div>
+      </section>
+
+      <!-- Right: Interactive Leaflet Map (Engineer View ONLY) -->
+      <section class="w-full lg:w-[52%] xl:w-[54%] relative flex flex-col bg-white dark:bg-[#12161F] border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs overflow-hidden h-[420px] lg:h-[calc(100vh-250px)] lg:min-h-[480px]">
+        <div id="map" class="w-full h-full z-10"></div>
+
+        <!-- Map Legend Overlay -->
+        <div class="absolute bottom-3.5 left-3.5 z-[400] bg-white/95 dark:bg-[#12161F]/95 backdrop-blur-xs border border-slate-200 dark:border-slate-700 rounded-md shadow-md px-3.5 py-2.5 text-xs space-y-1.5">
+          <div class="font-mono font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-[10px]">Map Legend</div>
+          <div class="flex flex-wrap items-center gap-x-3.5 gap-y-1">
+            <span class="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#D9232D] ring-2 ring-red-200 dark:ring-red-900 inline-block"></span>
+              Match
+            </span>
+            <span class="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#12161F] dark:bg-white ring-2 ring-slate-300 dark:ring-slate-600 inline-block"></span>
+              Your Hub
+            </span>
+            <span class="inline-flex items-center gap-1.5 font-medium text-slate-500 dark:text-slate-400">
+              <span class="w-2 h-2 rounded-full bg-slate-400 inline-block"></span>
+              Other Unit
+            </span>
+          </div>
+        </div>
+
+        <!-- Fit Visible Pins Button -->
+        <button
+          id="fitBoundsBtn"
+          type="button"
+          class="absolute top-3.5 right-3.5 z-[400] inline-flex items-center gap-1.5 bg-white dark:bg-[#12161F] hover:bg-slate-50 dark:hover:bg-[#1C222D] text-[#12161F] dark:text-white font-semibold text-xs px-3 py-2 rounded-md shadow-sm border border-slate-300 dark:border-slate-700 cursor-pointer"
+        >
+          <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-[#D9232D]"></i>
+          <span>Fit Visible Pins</span>
+        </button>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== VIEW 3: VENDOR / SUPPLIER PORTAL (STRICTLY NO MAP) ==================== -->
+  <div id="viewVendor" class="hidden flex-1 flex flex-col">
+    <!-- Vendor Sub-Header -->
+    <section class="bg-[#1C222D] text-white border-b border-slate-800 shrink-0">
+      <div class="max-w-screen-2xl mx-auto px-4 sm:px-6 pr-20 sm:pr-28 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div class="flex items-center gap-3">
+          <button
+            id="vendorBackHomeBtn"
+            type="button"
+            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-[#12161F] hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-300 hover:text-white transition-colors cursor-pointer"
+          >
+            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+            <span>Switch Portal</span>
+          </button>
+          <span class="w-2 h-5 bg-[#D9232D] rounded-xs"></span>
+          <div>
+            <h1 class="font-display text-base sm:text-lg font-extrabold uppercase tracking-wide text-white leading-none">
+              Vendor &amp; Supplier Operations Portal
+            </h1>
+            <p id="vendorSubheaderText" class="text-xs text-slate-400 mt-1">
+              Respond to live factory breakdown alerts and ingest stock registers with AI
+            </p>
+          </div>
+        </div>
+        <div id="sseStatusBadge" class="inline-flex items-center gap-1.5 self-start sm:self-auto text-xs font-mono font-semibold px-3 py-1.5 rounded bg-[#12161F] text-emerald-400 border border-slate-700">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>Live SSE Stream Active</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="max-w-screen-2xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6 flex-1">
+      <!-- One-Time Vendor Shop Onboarding (Shown only once if shop is not yet selected) -->
+      <section id="vendorShopOnboarding" class="max-w-xl mx-auto my-6 bg-white dark:bg-[#12161F] border border-slate-200 dark:border-slate-800 border-t-4 border-t-[#D9232D] rounded-lg p-6 sm:p-8 shadow-sm space-y-5">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-100 dark:border-red-900/60 text-[#D9232D] flex items-center justify-center shrink-0">
+            <i data-lucide="store" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#D9232D]">One-Time Store Setup</div>
+            <h2 class="font-display text-xl sm:text-2xl font-extrabold uppercase tracking-tight text-[#12161F] dark:text-white">
+              Which Shop Is Yours?
+            </h2>
+          </div>
+        </div>
+        <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+          Select your factory storeroom, local dealer, or repair shop below. We will remember your selection so you won't be asked again.
+        </p>
+        <div>
+          <label for="vendorOnboardSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+            Your Nagpur MIDC Unit
+          </label>
+          <select
+            id="vendorOnboardSelect"
+            class="w-full px-3.5 py-2.5 text-sm font-semibold bg-[#F4F6F9] dark:bg-[#1C222D] text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-md focus:outline-none focus:border-[#D9232D]"
+          ></select>
+        </div>
+        <button
+          id="confirmVendorShopBtn"
+          type="button"
+          class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-md bg-[#D9232D] hover:bg-[#B91C1C] text-white font-display font-bold uppercase tracking-wider text-sm shadow-xs transition-colors cursor-pointer"
+        >
+          <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+          <span>Confirm My Shop &amp; Continue</span>
+        </button>
+      </section>
+
+      <div id="vendorDashboard" class="hidden space-y-6">
+      <!-- Top Vendor KPI Bar (3 Crisp Cards with Red Left-Accent Borders) -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="bg-white dark:bg-[#12161F] border border-slate-200 dark:border-slate-800 border-l-4 border-l-[#D9232D] dark:border-l-[#D9232D] rounded-lg p-4 shadow-2xs flex items-center justify-between">
+          <div>
+            <div class="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Open SOS Alerts</div>
+            <div id="kpiOpenSos" class="font-display text-3xl font-extrabold text-[#12161F] dark:text-white mt-1">0</div>
+          </div>
+          <div class="w-10 h-10 rounded-lg bg-red-50 dark:bg-red-950/50 text-[#D9232D] flex items-center justify-center">
+            <i data-lucide="siren" class="w-5 h-5"></i>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-[#12161F] border border-slate-200 dark:border-slate-800 border-l-4 border-l-[#D9232D] dark:border-l-[#D9232D] rounded-lg p-4 shadow-2xs flex items-center justify-between">
+          <div>
+            <div class="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Network Units Online</div>
+            <div id="kpiNetworkUnits" class="font-display text-3xl font-extrabold text-[#12161F] dark:text-white mt-1">15</div>
+          </div>
+          <div class="w-10 h-10 rounded-lg bg-slate-100 dark:bg-[#1C222D] text-[#12161F] dark:text-slate-200 flex items-center justify-center">
+            <i data-lucide="building-2" class="w-5 h-5"></i>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-[#12161F] border border-slate-200 dark:border-slate-800 border-l-4 border-l-[#D9232D] dark:border-l-[#D9232D] rounded-lg p-4 shadow-2xs flex items-center justify-between">
+          <div>
+            <div class="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">AI Stock Importer</div>
+            <div class="font-display text-xl font-extrabold text-emerald-700 dark:text-emerald-400 mt-1.5">Ready &bull; CSV / Photo</div>
+          </div>
+          <div class="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
+            <i data-lucide="sparkles" class="w-5 h-5"></i>
+          </div>
+        </div>
+      </div>
+
+      <!-- Clean 2-Column Operational Dashboard -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left Column: Live Urgent SOS Feed -->
+        <section class="lg:col-span-5 bg-white dark:bg-[#12161F] border border-slate-200 dark:border-slate-800 rounded-lg shadow-2xs overflow-hidden flex flex-col">
+          <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C222D] flex items-center justify-between gap-2">
+            <div>
+              <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#D9232D]">Real-Time Dispatch Queue</div>
+              <h2 class="font-display text-lg font-extrabold uppercase tracking-tight text-[#12161F] dark:text-white">
+                Live Urgent SOS Feed
+              </h2>
+            </div>
+            <span id="feedOpenSummary" class="font-mono text-xs font-bold px-2.5 py-1 rounded bg-red-50 dark:bg-red-950/60 text-[#D9232D] border border-red-200 dark:border-red-900/60">
+              0 open
+            </span>
+          </div>
+
+          <div id="sosFeedList" class="p-4 space-y-3 max-h-[680px] overflow-y-auto custom-scrollbar bg-[#F4F6F9]/50 dark:bg-[#0B0E14]/60">
+            <!-- Open SOS + Claimed Passes rendered dynamically -->
+          </div>
+        </section>
+
+        <!-- Right Column: Upload Messy Stock (Embedded Directly on Page) -->
+        <section id="vendorUploadSection" class="lg:col-span-7 bg-white dark:bg-[#12161F] border border-slate-200 dark:border-slate-800 rounded-lg shadow-2xs overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C222D] flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#D9232D]">AI Store Register Onboarding</div>
+              <h2 class="font-display text-lg font-extrabold uppercase tracking-tight text-[#12161F] dark:text-white">
+                Upload Messy Stock
+              </h2>
+            </div>
+            <span class="text-xs font-mono text-slate-500 dark:text-slate-400">Preview before publishing</span>
+          </div>
+
+          <div class="p-5 space-y-5">
+            <div class="flex items-center justify-between gap-2 text-xs bg-[#F4F6F9] dark:bg-[#1C222D] border border-slate-200 dark:border-slate-700 rounded-md px-3.5 py-2.5">
+              <span class="font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-[11px]">Publishing for:</span>
+              <span id="vendorActiveShopLabel" class="font-bold text-[#12161F] dark:text-white truncate">Your Selected Shop</span>
+            </div>
+
+            <!-- Tabs: Messy CSV / Excel vs Handwritten Register Photo -->
+            <div class="flex border-b border-slate-200 dark:border-slate-800 gap-2">
+              <button
+                id="tabSpreadsheetBtn"
+                type="button"
+                class="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 border-[#D9232D] text-[#12161F] dark:text-white cursor-pointer"
+              >
+                <i data-lucide="file-spreadsheet" class="w-4 h-4 text-[#D9232D]"></i>
+                <span>Messy CSV / Excel</span>
+              </button>
+              <button
+                id="tabPhotoBtn"
+                type="button"
+                class="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-[#12161F] dark:hover:text-white cursor-pointer"
+              >
+                <i data-lucide="camera" class="w-4 h-4"></i>
+                <span>Handwritten Register Photo</span>
+              </button>
+            </div>
+
+            <!-- Tab 1: Messy CSV / Excel -->
+            <div id="tabSpreadsheetPanel" class="space-y-3">
+              <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-[#F4F6F9] dark:bg-[#1C222D] border border-slate-200 dark:border-slate-700 rounded-md p-3.5">
+                <div>
+                  <div class="text-xs font-bold text-[#12161F] dark:text-white">Upload any imperfect .csv or .xlsx stock sheet</div>
+                  <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Handles shorthand, typos, missing headers, and blank rows automatically.</div>
+                </div>
+                <a
+                  id="downloadSampleCsvLink"
+                  href="/api/sample-messy-csv"
+                  download="messy_hingna_store.csv"
+                  class="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#12161F] dark:bg-[#0B0E14] hover:bg-[#1C222D] dark:hover:bg-slate-800 border border-transparent dark:border-slate-700 text-white text-xs font-semibold shrink-0 transition-colors"
+                >
+                  <i data-lucide="download" class="w-3.5 h-3.5 text-[#D9232D]"></i>
+                  <span>Download Sample CSV</span>
+                </a>
+              </div>
+
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <input
+                  id="spreadsheetFileInput"
+                  type="file"
+                  accept=".csv,.xlsx,.xls"
+                  class="flex-1 text-xs sm:text-sm text-slate-700 dark:text-slate-200 file:mr-3 file:py-2 file:px-4 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-slate-200 dark:file:bg-slate-700 file:text-[#12161F] dark:file:text-white hover:file:bg-slate-300 dark:hover:file:bg-slate-600 border border-slate-300 dark:border-slate-700 rounded-md p-1.5 bg-white dark:bg-[#1C222D] cursor-pointer"
+                />
+                <button
+                  id="parseFileBtn"
+                  type="button"
+                  class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-md bg-[#12161F] dark:bg-[#D9232D] hover:bg-[#1C222D] dark:hover:bg-[#B91C1C] text-white font-display font-bold uppercase tracking-wider text-xs shadow-xs transition-colors cursor-pointer shrink-0"
+                >
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5 text-[#D9232D] dark:text-white"></i>
+                  <span>Parse &amp; Clean</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Tab 2: Handwritten Register Photo -->
+            <div id="tabPhotoPanel" class="hidden space-y-3">
+              <div class="bg-[#F4F6F9] dark:bg-[#1C222D] border border-slate-200 dark:border-slate-700 rounded-md p-3.5">
+                <div class="text-xs font-bold text-[#12161F] dark:text-white">Upload a photo of a handwritten or printed store register</div>
+                <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Gemini Vision extracts items, quantities, and standardized industrial names for review.</div>
+              </div>
+
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <input
+                  id="registerPhotoInput"
+                  type="file"
+                  accept="image/*"
+                  class="flex-1 text-xs sm:text-sm text-slate-700 dark:text-slate-200 file:mr-3 file:py-2 file:px-4 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-slate-200 dark:file:bg-slate-700 file:text-[#12161F] dark:file:text-white hover:file:bg-slate-300 dark:hover:file:bg-slate-600 border border-slate-300 dark:border-slate-700 rounded-md p-1.5 bg-white dark:bg-[#1C222D] cursor-pointer"
+                />
+                <button
+                  id="parsePhotoBtn"
+                  type="button"
+                  class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-md bg-[#12161F] dark:bg-[#D9232D] hover:bg-[#1C222D] dark:hover:bg-[#B91C1C] text-white font-display font-bold uppercase tracking-wider text-xs shadow-xs transition-colors cursor-pointer shrink-0"
+                >
+                  <i data-lucide="scan-line" class="w-3.5 h-3.5 text-[#D9232D] dark:text-white"></i>
+                  <span>Extract from Photo</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Loading Spinner -->
+            <div id="ingestLoading" class="hidden flex items-center justify-center gap-3 py-6 bg-[#F4F6F9] dark:bg-[#1C222D] rounded-md border border-slate-200 dark:border-slate-700">
+              <div class="w-5 h-5 border-2 border-[#D9232D] border-t-transparent rounded-full animate-spin"></div>
+              <span class="text-sm font-semibold text-slate-700 dark:text-slate-200">AI is cleaning &amp; standardizing spare entries...</span>
+            </div>
+
+            <!-- Notice / Error Banner -->
+            <div id="ingestNotice" class="hidden px-3.5 py-2.5 rounded-md text-xs font-medium border"></div>
+
+            <!-- AI Cleaning Preview Table -->
+            <div id="ingestPreviewSection" class="hidden space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-[#12161F] dark:text-white">
+                  AI Cleaning Preview (<span id="previewCount" class="font-mono">0</span> items ready)
+                </h3>
+                <span id="previewSourceBadge" class="text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded bg-slate-100 dark:bg-[#1C222D] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700"></span>
+              </div>
+
+              <div class="border border-slate-200 dark:border-slate-700 rounded-md overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-[#12161F] dark:bg-[#0B0E14] text-slate-200 uppercase text-[10px] font-mono tracking-wider">
+                    <tr>
+                      <th class="px-3 py-2.5">Messy Input</th>
+                      <th class="px-1 py-2.5 text-center w-6"></th>
+                      <th class="px-3 py-2.5">Standardized Part</th>
+                      <th class="px-3 py-2.5">Category</th>
+                      <th class="px-3 py-2.5 text-center">Qty</th>
+                      <th class="px-3 py-2.5">Availability</th>
+                      <th class="px-2 py-2.5 text-center">Drop</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ingestPreviewBody" class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-[#12161F]"></tbody>
+                </table>
+              </div>
+
+              <div class="flex justify-end pt-1">
+                <button
+                  id="publishStockBtn"
+                  type="button"
+                  disabled
+                  class="inline-flex items-center gap-2 px-5 py-2.5 rounded-md text-xs sm:text-sm font-display font-bold uppercase tracking-wider bg-[#D9232D] hover:bg-[#B91C1C] disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-600 text-white shadow-xs transition-colors cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <i data-lucide="check" class="w-4 h-4"></i>
+                  <span>Confirm &amp; Publish to Network</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dark Industrial Footer (#12161F) -->
+  <footer class="bg-[#12161F] text-slate-400 border-t border-slate-800 text-xs shrink-0">
+    <div class="max-w-screen-2xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="font-display font-bold uppercase text-white tracking-wide">Spare<span class="text-[#D9232D]">Pulse</span> Nagpur</span>
+        <span class="text-slate-600">|</span>
+        <span>Hingna MIDC &bull; MIHAN &bull; Butibori MIDC</span>
+      </div>
+      <div class="font-mono text-[11px] text-slate-500">
+        Hyperlocal Industrial Spare &amp; Emergency Dispatch Grid
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== MODALS (Contact, SOS Broadcast, Pickup Pass) ==================== -->
+
+  <!-- Request / Call Contact Modal -->
+  <div id="contactModal" class="hidden fixed inset-0 z-[1050] bg-[#12161F]/65 dark:bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#12161F] rounded-lg shadow-2xl border border-slate-200 dark:border-slate-700 max-w-md w-full overflow-hidden">
+      <div class="bg-[#12161F] dark:bg-[#0B0E14] text-white px-5 py-4 flex items-center justify-between border-b-2 border-[#D9232D]">
+        <div>
+          <span class="text-[10px] font-mono uppercase tracking-widest text-[#D9232D] font-bold">Direct Store Dispatch</span>
+          <h3 id="modalNodeName" class="font-display text-lg font-bold uppercase text-white mt-0.5">Unit Name</h3>
+        </div>
+        <button id="closeModalBtn" type="button" class="text-slate-400 hover:text-white p-1 rounded cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="bg-[#F4F6F9] dark:bg-[#1C222D] border border-slate-200 dark:border-slate-700 rounded-md p-3.5 space-y-2">
+          <div id="modalPartName" class="font-bold text-[#12161F] dark:text-white text-sm">Part Name</div>
+          <div class="text-xs text-slate-500 dark:text-slate-400">
+            Store label: <code id="modalRawName" class="font-mono bg-white dark:bg-[#12161F] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 px-1.5 py-0.5 rounded">raw</code>
+          </div>
+          <div class="flex flex-wrap gap-2 text-xs font-semibold pt-0.5">
+            <span id="modalAvailability" class="px-2 py-0.5 rounded border">Sell</span>
+            <span id="modalDistanceEta" class="font-mono px-2 py-0.5 rounded bg-white dark:bg-[#12161F] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200">1.2 km &bull; 14m ETA</span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 rounded-md px-4 py-3">
+          <div>
+            <div class="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Direct Store Contact</div>
+            <div id="modalPhone" class="text-base font-bold font-mono text-[#12161F] dark:text-white mt-0.5">+91 98230 00000</div>
+          </div>
+          <a
+            id="modalCallLink"
+            href="tel:+910000000000"
+            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-xs"
+          >
+            <i data-lucide="phone" class="w-3.5 h-3.5"></i>
+            <span>Call Now</span>
+          </a>
+        </div>
+
+        <div>
+          <label for="modalNote" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+            Pickup Hold Note (Optional)
+          </label>
+          <input
+            id="modalNote"
+            type="text"
+            placeholder="e.g., Line 2 down, sending runner in 10 mins"
+            class="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#1C222D] text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 rounded-md focus:outline-none focus:border-[#12161F] dark:focus:border-slate-400"
+          />
+        </div>
+
+        <div id="modalConfirmation" class="hidden flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 rounded-md px-3 py-2">
+          <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
+          <span>Hold request logged. Call the store number above to confirm pickup.</span>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button id="modalCancelBtn" type="button" class="px-4 py-2 rounded-md text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+            Close
+          </button>
+          <button id="modalSendBtn" type="button" class="px-4 py-2 rounded-md text-xs font-display font-bold uppercase tracking-wider bg-[#12161F] dark:bg-[#D9232D] hover:bg-[#1C222D] dark:hover:bg-[#B91C1C] text-white cursor-pointer">
+            Log Hold Request
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Broadcast Urgent SOS Modal -->
+  <div id="sosModal" class="hidden fixed inset-0 z-[1070] bg-[#12161F]/65 dark:bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#12161F] rounded-lg shadow-2xl border border-slate-200 dark:border-slate-700 max-w-md w-full overflow-hidden">
+      <div class="px-5 py-4 bg-[#12161F] dark:bg-[#0B0E14] text-white flex items-center justify-between border-b-2 border-[#D9232D]">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded bg-[#D9232D] flex items-center justify-center text-white">
+            <i data-lucide="radio" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <span class="text-[10px] font-mono uppercase tracking-widest text-red-400">Live Breakdown Alert</span>
+            <h3 class="font-display text-base font-extrabold uppercase text-white">Broadcast Urgent SOS</h3>
+          </div>
+        </div>
+        <button id="closeSosModalBtn" type="button" class="text-slate-400 hover:text-white p-1 rounded cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="sosForm" class="p-5 space-y-3.5">
+        <div>
+          <label for="sosPartInput" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Part Needed *</label>
+          <input
+            id="sosPartInput"
+            type="text"
+            required
+            placeholder="e.g., 24V Solenoid Valve, SKF 6205 Bearing"
+            class="w-full px-3.5 py-2.5 text-sm font-medium bg-white dark:bg-[#1C222D] text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 rounded-md focus:outline-none focus:border-[#D9232D]"
+          />
+        </div>
+
+        <div>
+          <label for="sosFactoryInput" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Your Factory Name *</label>
+          <input
+            id="sosFactoryInput"
+            type="text"
+            required
+            value="Shree Ganesh Auto Works"
+            class="w-full px-3.5 py-2.5 text-sm font-medium bg-white dark:bg-[#1C222D] text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 rounded-md focus:outline-none focus:border-[#D9232D]"
+          />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="sosClusterSelect" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Cluster</label>
+            <select
+              id="sosClusterSelect"
+              class="w-full px-3 py-2.5 text-sm font-medium bg-[#F4F6F9] dark:bg-[#1C222D] text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 rounded-md focus:outline-none focus:border-[#D9232D]"
+            >
+              <option value="Hingna MIDC">Hingna MIDC</option>
+              <option value="MIHAN">MIHAN</option>
+              <option value="Butibori MIDC">Butibori MIDC</option>
+            </select>
+          </div>
+          <div>
+            <label for="sosUrgencySelect" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Urgency</label>
+            <select
+              id="sosUrgencySelect"
+              class="w-full px-3 py-2.5 text-sm font-medium bg-[#F4F6F9] dark:bg-[#1C222D] text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 rounded-md focus:outline-none focus:border-[#D9232D]"
+            >
+              <option value="Line Stopped - Critical">Line Stopped - Critical</option>
+              <option value="High">High</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="sosDealTypeSelect" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Deal Type</label>
+          <select
+            id="sosDealTypeSelect"
+            class="w-full px-3 py-2.5 text-sm font-medium bg-[#F4F6F9] dark:bg-[#1C222D] text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 rounded-md focus:outline-none focus:border-[#D9232D]"
+          >
+            <option value="Emergency Borrow">Emergency Borrow (Return within 48 hrs)</option>
+            <option value="Urgent Purchase">Urgent Purchase</option>
+          </select>
+        </div>
+
+        <div id="sosFormError" class="hidden text-xs font-medium text-[#D9232D] bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-md px-3 py-2"></div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="cancelSosModalBtn" type="button" class="px-4 py-2 rounded-md text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+            Cancel
+          </button>
+          <button
+            id="submitSosBtn"
+            type="submit"
+            class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-md text-xs font-display font-bold uppercase tracking-wider bg-[#D9232D] hover:bg-[#B91C1C] text-white shadow-xs transition-colors cursor-pointer"
+          >
+            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+            <span>Send SOS Broadcast</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Verified Pickup / Borrow Pass Modal (Ticket Style) -->
+  <div id="passModal" class="hidden fixed inset-0 z-[1080] bg-[#12161F]/70 dark:bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#12161F] rounded-lg shadow-2xl border border-slate-200 dark:border-slate-700 max-w-md w-full overflow-hidden">
+      <div class="bg-emerald-600 text-white px-5 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded bg-white/15 flex items-center justify-center">
+            <i data-lucide="shield-check" class="w-5 h-5 text-white"></i>
+          </div>
+          <div>
+            <div class="text-[10px] font-mono uppercase tracking-widest text-emerald-100">Official Gate Authorization</div>
+            <h3 class="font-display text-base font-extrabold uppercase tracking-wide text-white">PART LOCATED — PICKUP PASS READY</h3>
+          </div>
+        </div>
+        <button id="closePassModalBtn" type="button" class="text-emerald-100 hover:text-white p-1 rounded cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Oversized Pass Code -->
+      <div class="px-6 pt-5 pb-4 text-center bg-white dark:bg-[#12161F]">
+        <div class="text-[11px] font-mono font-bold uppercase tracking-widest text-slate-400">Gate &amp; Store Pass Code</div>
+        <div id="passCodeDisplay" class="text-4xl font-bold tracking-[0.14em] text-[#12161F] dark:text-white font-mono mt-1.5">SP-0000</div>
+        <div id="passTimestamp" class="text-xs font-mono text-slate-400 mt-1.5">Issued just now</div>
+      </div>
+
+      <!-- Perforated Divider -->
+      <div class="relative flex items-center px-4 bg-white dark:bg-[#12161F]">
+        <div class="w-4 h-4 -ml-6 rounded-full bg-[#12161F]/70 dark:bg-black/80 border border-slate-200 dark:border-slate-700 shrink-0"></div>
+        <div class="flex-1 border-t-2 border-dashed border-slate-300 dark:border-slate-700 mx-1"></div>
+        <div class="w-4 h-4 -mr-6 rounded-full bg-[#12161F]/70 dark:bg-black/80 border border-slate-200 dark:border-slate-700 shrink-0"></div>
+      </div>
+
+      <!-- 2-Column Metadata Grid & Actions -->
+      <div class="p-5 space-y-4 bg-white dark:bg-[#12161F]">
+        <div class="grid grid-cols-2 gap-3 bg-[#F4F6F9] dark:bg-[#1C222D] border border-slate-200 dark:border-slate-700 rounded-md p-3.5 text-xs">
+          <div>
+            <div class="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Part Needed</div>
+            <div id="passPartName" class="font-bold text-[#12161F] dark:text-white mt-0.5 leading-snug">24V Solenoid Valve</div>
+          </div>
+          <div>
+            <div class="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Deal Type</div>
+            <div id="passDealType" class="font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5 leading-snug">Emergency Borrow — Return within 48 hrs</div>
+          </div>
+          <div>
+            <div class="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Confirmed Supplier</div>
+            <div id="passSupplierName" class="font-bold text-[#12161F] dark:text-white mt-0.5 leading-snug">Supplier Name</div>
+          </div>
+          <div>
+            <div class="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Cluster</div>
+            <div id="passSupplierCluster" class="font-medium text-slate-700 dark:text-slate-300 mt-0.5 leading-snug">Hingna MIDC</div>
+          </div>
+          <div class="col-span-2 pt-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+            <span id="passRequesterLine" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Requester: Shree Ganesh Auto Works</span>
+            <a id="passSupplierPhoneLink" href="tel:+910000000000" class="inline-flex items-center gap-1 font-mono font-bold text-xs text-[#12161F] dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 shrink-0">
+              <i data-lucide="phone" class="w-3 h-3 text-emerald-600 dark:text-emerald-400"></i>
+              <span id="passSupplierPhone">+91 00000 00000</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <a
+            id="passMapsLink"
+            href="https://www.google.com/maps"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-[#12161F] dark:bg-[#1C222D] hover:bg-[#1C222D] dark:hover:bg-slate-700 border border-transparent dark:border-slate-700 text-white text-xs font-display font-bold uppercase tracking-wider shadow-xs transition-colors"
+          >
+            <i data-lucide="navigation" class="w-4 h-4 text-[#D9232D]"></i>
+            <span>Open in Google Maps</span>
+          </a>
+          <div class="flex gap-2">
+            <button
+              id="copyWhatsappBtn"
+              type="button"
+              class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer"
+            >
+              <i data-lucide="copy" class="w-4 h-4"></i>
+              <span id="copyWhatsappLabel">Copy WhatsApp Summary</span>
+            </button>
+            <button
+              id="donePassBtn"
+              type="button"
+              class="px-4 py-2.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs cursor-pointer"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom-Right Toast Notification -->
+  <div id="toastBanner" class="hidden fixed bottom-5 right-5 z-[1100] bg-[#12161F] text-white border border-slate-700 border-l-4 border-l-[#D9232D] shadow-xl rounded-md px-4 py-3 text-xs sm:text-sm font-medium flex items-center gap-2.5">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+    <span id="toastText">Action completed</span>
+  </div>
+
+  <script>
+    const CLUSTERS = {
+      "Hingna MIDC": { lat: 21.125, lng: 78.990, zoom: 14 },
+      "MIHAN": { lat: 21.058, lng: 79.028, zoom: 14 },
+      "Butibori MIDC": { lat: 20.934, lng: 79.002, zoom: 14 },
+    };
+
+    const state = {
+      activeView: "landing", // "landing" | "engineer" | "vendor"
+      selectedLocation: "Hingna MIDC",
+      clusterFilter: "",
+      query: "6205 brg",
+      allNodes: [],
+      results: [],
+      activeResultId: null,
+      markersByNodeId: new Map(),
+      userMarker: null,
+      sosRequests: [],
+      mySosIds: new Set(),
+      vendorNodeId: Number(localStorage.getItem("sparepulse_vendor_node_id")) || null,
+    };
+
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === "function") {
+        window.lucide.createIcons();
+      }
+    }
+
+    // View Elements
+    const viewLanding = document.getElementById("viewLanding");
+    const viewEngineer = document.getElementById("viewEngineer");
+    const viewVendor = document.getElementById("viewVendor");
+
+    const engineerBackHomeBtn = document.getElementById("engineerBackHomeBtn");
+    const vendorBackHomeBtn = document.getElementById("vendorBackHomeBtn");
+
+    const enterEngineerCardBtn = document.getElementById("enterEngineerCardBtn");
+    const enterVendorCardBtn = document.getElementById("enterVendorCardBtn");
+
+    // Initialize Leaflet Map (lives ONLY inside #viewEngineer)
+    const map = L.map("map", { zoomControl: true }).setView([21.125, 78.990], 13);
+    const osmTileLayer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors",
+      maxZoom: 19,
+    });
+    const esriFallbackLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+      attribution: "Tiles &copy; Esri",
+      maxZoom: 19,
+    });
+
+    let osmErrorCount = 0;
+    let usingFallbackTiles = false;
+    osmTileLayer.on("tileerror", () => {
+      osmErrorCount += 1;
+      if (!usingFallbackTiles && osmErrorCount >= 3) {
+        usingFallbackTiles = true;
+        map.removeLayer(osmTileLayer);
+        esriFallbackLayer.addTo(map);
+      }
+    });
+    osmTileLayer.addTo(map);
+
+    const userLayerGroup = L.layerGroup().addTo(map);
+    const nodesLayerGroup = L.layerGroup().addTo(map);
+
+    const mapEl = document.getElementById("map");
+    if (typeof ResizeObserver !== "undefined" && mapEl) {
+      new ResizeObserver(() => {
+        if (state.activeView === "engineer") {
+          map.invalidateSize({ animate: false });
+        }
+      }).observe(mapEl);
+    }
+    window.addEventListener("resize", () => {
+      if (state.activeView === "engineer") {
+        map.invalidateSize({ animate: false });
+      }
+    });
+
+    // Engineer DOM
+    const locationSelect = document.getElementById("locationSelect");
+    const clusterFilter = document.getElementById("clusterFilter");
+    const searchForm = document.getElementById("searchForm");
+    const searchInput = document.getElementById("searchInput");
+    const clearBtn = document.getElementById("clearBtn");
+    const resultsList = document.getElementById("resultsList");
+    const resultsTitle = document.getElementById("resultsTitle");
+    const resultsSubtitle = document.getElementById("resultsSubtitle");
+    const resultsCountBadge = document.getElementById("resultsCountBadge");
+    const engineerNetworkStat = document.getElementById("engineerNetworkStat");
+    const fitBoundsBtn = document.getElementById("fitBoundsBtn");
+
+    const photoSearchBtn = document.getElementById("photoSearchBtn");
+    const photoSearchInput = document.getElementById("photoSearchInput");
+    const photoSearchIcon = document.getElementById("photoSearchIcon");
+    const photoSearchSpinner = document.getElementById("photoSearchSpinner");
+    const photoSearchLabel = document.getElementById("photoSearchLabel");
+    const aiBanner = document.getElementById("aiBanner");
+    const aiBannerText = document.getElementById("aiBannerText");
+    const aiBannerClose = document.getElementById("aiBannerClose");
+
+    // Vendor DOM
+    const kpiOpenSos = document.getElementById("kpiOpenSos");
+    const kpiNetworkUnits = document.getElementById("kpiNetworkUnits");
+    const landingUnitsStat = document.getElementById("landingUnitsStat");
+    const sseStatusBadge = document.getElementById("sseStatusBadge");
+    const feedOpenSummary = document.getElementById("feedOpenSummary");
+    const sosFeedList = document.getElementById("sosFeedList");
+
+    const vendorShopOnboarding = document.getElementById("vendorShopOnboarding");
+    const vendorOnboardSelect = document.getElementById("vendorOnboardSelect");
+    const confirmVendorShopBtn = document.getElementById("confirmVendorShopBtn");
+    const vendorDashboard = document.getElementById("vendorDashboard");
+    const vendorSubheaderText = document.getElementById("vendorSubheaderText");
+    const vendorActiveShopLabel = document.getElementById("vendorActiveShopLabel");
+
+    const tabSpreadsheetBtn = document.getElementById("tabSpreadsheetBtn");
+    const tabPhotoBtn = document.getElementById("tabPhotoBtn");
+    const tabSpreadsheetPanel = document.getElementById("tabSpreadsheetPanel");
+    const tabPhotoPanel = document.getElementById("tabPhotoPanel");
+    const spreadsheetFileInput = document.getElementById("spreadsheetFileInput");
+    const registerPhotoInput = document.getElementById("registerPhotoInput");
+    const parseFileBtn = document.getElementById("parseFileBtn");
+    const parsePhotoBtn = document.getElementById("parsePhotoBtn");
+    const ingestLoading = document.getElementById("ingestLoading");
+    const ingestNotice = document.getElementById("ingestNotice");
+    const ingestPreviewSection = document.getElementById("ingestPreviewSection");
+    const ingestPreviewBody = document.getElementById("ingestPreviewBody");
+    const previewCount = document.getElementById("previewCount");
+    const previewSourceBadge = document.getElementById("previewSourceBadge");
+    const publishStockBtn = document.getElementById("publishStockBtn");
+
+    // Modals DOM
+    const contactModal = document.getElementById("contactModal");
+    const closeModalBtn = document.getElementById("closeModalBtn");
+    const modalCancelBtn = document.getElementById("modalCancelBtn");
+    const modalSendBtn = document.getElementById("modalSendBtn");
+    const modalConfirmation = document.getElementById("modalConfirmation");
+    const modalNote = document.getElementById("modalNote");
+
+    const openSosModalBtn = document.getElementById("openSosModalBtn");
+    const sosModal = document.getElementById("sosModal");
+    const closeSosModalBtn = document.getElementById("closeSosModalBtn");
+    const cancelSosModalBtn = document.getElementById("cancelSosModalBtn");
+    const sosForm = document.getElementById("sosForm");
+    const sosPartInput = document.getElementById("sosPartInput");
+    const sosFactoryInput = document.getElementById("sosFactoryInput");
+    const sosClusterSelect = document.getElementById("sosClusterSelect");
+    const sosUrgencySelect = document.getElementById("sosUrgencySelect");
+    const sosDealTypeSelect = document.getElementById("sosDealTypeSelect");
+    const sosFormError = document.getElementById("sosFormError");
+    const submitSosBtn = document.getElementById("submitSosBtn");
+    const sosBroadcastBanner = document.getElementById("sosBroadcastBanner");
+    const sosBroadcastText = document.getElementById("sosBroadcastText");
+    const sosBroadcastDismiss = document.getElementById("sosBroadcastDismiss");
+
+    const passModal = document.getElementById("passModal");
+    const closePassModalBtn = document.getElementById("closePassModalBtn");
+    const donePassBtn = document.getElementById("donePassBtn");
+    const passCodeDisplay = document.getElementById("passCodeDisplay");
+    const passTimestamp = document.getElementById("passTimestamp");
+    const passPartName = document.getElementById("passPartName");
+    const passDealType = document.getElementById("passDealType");
+    const passRequesterLine = document.getElementById("passRequesterLine");
+    const passSupplierName = document.getElementById("passSupplierName");
+    const passSupplierCluster = document.getElementById("passSupplierCluster");
+    const passSupplierPhoneLink = document.getElementById("passSupplierPhoneLink");
+    const passSupplierPhone = document.getElementById("passSupplierPhone");
+    const passMapsLink = document.getElementById("passMapsLink");
+    const copyWhatsappBtn = document.getElementById("copyWhatsappBtn");
+    const copyWhatsappLabel = document.getElementById("copyWhatsappLabel");
+
+    const toastBanner = document.getElementById("toastBanner");
+    const toastText = document.getElementById("toastText");
+
+    let pendingIngestItems = [];
+    let isIngestParsing = false;
+    let activePassSos = null;
+    let sosEventSource = null;
+    let toastTimer = null;
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function showToast(message) {
+      toastText.textContent = message;
+      toastBanner.classList.remove("hidden");
+      refreshIcons();
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastBanner.classList.add("hidden"), 4200);
+    }
+
+    // Theme Toggle (Light / Dark)
+    const themeToggleBtn = document.getElementById("themeToggleBtn");
+    const themeIconSun = document.getElementById("themeIconSun");
+    const themeIconMoon = document.getElementById("themeIconMoon");
+    const themeToggleLabel = document.getElementById("themeToggleLabel");
+
+    function applyTheme(isDark) {
+      document.documentElement.classList.toggle("dark", isDark);
+      localStorage.setItem("sparepulse_theme", isDark ? "dark" : "light");
+      themeIconSun.classList.toggle("hidden", !isDark);
+      themeIconMoon.classList.toggle("hidden", isDark);
+      themeToggleLabel.textContent = isDark ? "Light" : "Dark";
+      refreshIcons();
+    }
+
+    themeToggleBtn.addEventListener("click", () => {
+      const nextIsDark = !document.documentElement.classList.contains("dark");
+      applyTheme(nextIsDark);
+    });
+
+    // Strict 3-View Role Switcher
+    function setActiveView(viewName) {
+      state.activeView = viewName;
+      viewLanding.classList.toggle("hidden", viewName !== "landing");
+      viewEngineer.classList.toggle("hidden", viewName !== "engineer");
+      viewVendor.classList.toggle("hidden", viewName !== "vendor");
+
+      if (viewName === "engineer") {
+        requestAnimationFrame(() => {
+          map.invalidateSize({ animate: false });
+          setTimeout(() => {
+            map.invalidateSize({ animate: false });
+            renderMapPins(true);
+          }, 80);
+        });
+      } else if (viewName === "vendor") {
+        syncVendorShopView();
+        renderSosFeed();
+      }
+
+      window.scrollTo({ top: 0, behavior: "instant" });
+      refreshIcons();
+    }
+
+    engineerBackHomeBtn.addEventListener("click", () => setActiveView("landing"));
+    vendorBackHomeBtn.addEventListener("click", () => setActiveView("landing"));
+    enterEngineerCardBtn.addEventListener("click", () => setActiveView("engineer"));
+    enterVendorCardBtn.addEventListener("click", () => setActiveView("vendor"));
+
+    function nodeTypeBadgeClass(nodeType) {
+      if (nodeType === "Factory Storeroom") {
+        return "bg-slate-100 dark:bg-[#1C222D] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700";
+      }
+      if (nodeType === "Local Dealer") {
+        return "bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-900/60";
+      }
+      return "bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-900/60";
+    }
+
+    function availabilityBadgeClass(avail) {
+      if (avail === "Emergency Borrow") {
+        return "bg-red-50 dark:bg-red-950/50 text-[#D9232D] dark:text-red-400 border-red-200 dark:border-red-900/60";
+      }
+      return "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60";
+    }
+
+    // Engineer Map Logic
+    function updateUserMarker() {
+      userLayerGroup.clearLayers();
+      const coords = CLUSTERS[state.selectedLocation];
+      const userIcon = L.divIcon({
+        className: "user-pulse-icon",
+        html: `<div style="width:16px;height:16px;border-radius:9999px;background:#12161F;border:3px solid #ffffff;box-shadow:0 0 0 4px rgba(18,22,31,0.28);"></div>`,
+        iconSize: [16, 16],
+        iconAnchor: [8, 8],
+      });
+      state.userMarker = L.marker([coords.lat, coords.lng], { icon: userIcon, zIndexOffset: 500 })
+        .bindPopup(`<div class="text-xs font-sans text-slate-900 dark:text-slate-100"><strong class="text-[#12161F] dark:text-white">Your Hub</strong><br/>${escapeHtml(state.selectedLocation)}</div>`)
+        .addTo(userLayerGroup);
+    }
+
+    function renderMapPins(fitToMatches = true) {
+      nodesLayerGroup.clearLayers();
+      state.markersByNodeId.clear();
+
+      const matchesByNode = new Map();
+      for (const item of state.results) {
+        if (!matchesByNode.has(item.node_id)) {
+          matchesByNode.set(item.node_id, []);
+        }
+        matchesByNode.get(item.node_id).push(item);
+      }
+
+      const boundsPoints = [];
+      const userCoords = CLUSTERS[state.selectedLocation];
+
+      for (const node of state.allNodes) {
+        const nodeMatches = matchesByNode.get(node.id) || [];
+        const isMatch = nodeMatches.length > 0;
+
+        if (!isMatch && state.clusterFilter && node.cluster !== state.clusterFilter) {
+          continue;
+        }
+
+        const isSelectedNode =
+          state.activeResultId !== null &&
+          nodeMatches.some((m) => m.id === state.activeResultId);
+
+        const marker = L.circleMarker([node.lat, node.lng], {
+          radius: isSelectedNode ? 11 : isMatch ? 8.5 : 5,
+          color: isSelectedNode ? "#12161F" : isMatch ? "#FFFFFF" : "#64748B",
+          weight: isSelectedNode ? 3 : isMatch ? 2 : 1.25,
+          fillColor: isSelectedNode ? "#B91C1C" : isMatch ? "#D9232D" : "#94A3B8",
+          fillOpacity: isMatch ? 0.95 : 0.55,
+        });
+
+        let popupHtml = `<div class="font-sans text-xs min-w-[210px] text-slate-800 dark:text-slate-100">
+          <div class="font-bold text-[#12161F] dark:text-white text-sm">${escapeHtml(node.name)}</div>
+          <div class="text-slate-500 dark:text-slate-400 mb-1.5">${escapeHtml(node.node_type)} &bull; ${escapeHtml(node.cluster)}</div>`;
+
+        if (isMatch) {
+          const first = nodeMatches[0];
+          popupHtml += `<div class="font-mono text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold mb-1.5">
+            ${first.distance_km} km away &bull; ~${first.pickup_eta_mins}m pickup ETA
+          </div>
+          <div class="border-t border-slate-200 dark:border-slate-700 pt-1.5 space-y-1">`;
+          for (const m of nodeMatches.slice(0, 3)) {
+            popupHtml += `<div class="flex justify-between gap-2">
+              <span class="font-mono text-[11px] text-slate-700 dark:text-slate-200">${escapeHtml(m.raw_name)}</span>
+              <span class="font-mono font-bold ${m.availability_type === "Emergency Borrow" ? "text-[#D9232D] dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}">Qty ${m.quantity}</span>
+            </div>`;
+          }
+          if (nodeMatches.length > 3) {
+            popupHtml += `<div class="text-slate-400 dark:text-slate-400">+${nodeMatches.length - 3} more matching items</div>`;
+          }
+          popupHtml += `</div>`;
+        } else {
+          popupHtml += `<div class="text-slate-500 dark:text-slate-400 font-mono text-[11px]">${node.part_count} parts indexed</div>`;
+        }
+        popupHtml += `</div>`;
+
+        marker.bindPopup(popupHtml);
+        marker.on("click", () => {
+          if (nodeMatches.length > 0) {
+            highlightResultCard(nodeMatches[0].id, false);
+          }
+        });
+
+        marker.addTo(nodesLayerGroup);
+        state.markersByNodeId.set(node.id, marker);
+
+        if (isMatch) {
+          boundsPoints.push([node.lat, node.lng]);
+        }
+      }
+
+      if (state.activeView === "engineer") {
+        if (fitToMatches && boundsPoints.length > 0) {
+          boundsPoints.push([userCoords.lat, userCoords.lng]);
+          map.fitBounds(boundsPoints, { padding: [44, 44], maxZoom: 14 });
+        } else if (fitToMatches) {
+          map.setView([userCoords.lat, userCoords.lng], userCoords.zoom);
+        }
+      }
+    }
+
+    function highlightResultCard(resultId, panToMap = true) {
+      state.activeResultId = resultId;
+
+        document.querySelectorAll("[data-result-id]").forEach((el) => {
+        const id = Number(el.getAttribute("data-result-id"));
+        if (id === resultId) {
+          el.classList.add("ring-2", "ring-[#D9232D]", "border-[#D9232D]");
+          el.classList.remove("border-slate-200", "dark:border-slate-800");
+          if (!panToMap) {
+            el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+        } else {
+          el.classList.remove("ring-2", "ring-[#D9232D]", "border-[#D9232D]");
+          el.classList.add("border-slate-200", "dark:border-slate-800");
+        }
+      });
+
+      const match = state.results.find((r) => r.id === resultId);
+      if (match && panToMap && state.activeView === "engineer") {
+        renderMapPins(false);
+        map.flyTo([match.lat, match.lng], 15, { duration: 0.5 });
+        const marker = state.markersByNodeId.get(match.node_id);
+        if (marker) {
+          setTimeout(() => marker.openPopup(), 240);
+        }
+      }
+    }
+
+    function openContactModal(item) {
+      document.getElementById("modalNodeName").textContent = item.node_name;
+      document.getElementById("modalPartName").textContent = item.normalized_name;
+      document.getElementById("modalRawName").textContent = item.raw_name;
+      document.getElementById("modalAvailability").textContent = `${item.availability_type} • ${item.quantity} pcs (${item.condition})`;
+      document.getElementById("modalAvailability").className =
+        `px-2 py-0.5 rounded border ${availabilityBadgeClass(item.availability_type)}`;
+      document.getElementById("modalDistanceEta").textContent = `${item.distance_km} km • ~${item.pickup_eta_mins}m ETA`;
+      document.getElementById("modalPhone").textContent = item.phone;
+      document.getElementById("modalCallLink").href = `tel:${item.phone.replace(/\s+/g, "")}`;
+      modalNote.value = "";
+      modalConfirmation.classList.add("hidden");
+      contactModal.classList.remove("hidden");
+      refreshIcons();
+    }
+
+    function renderResults() {
+      const q = state.query.trim();
+      resultsCountBadge.textContent = `${state.results.length} ${state.results.length === 1 ? "match" : "matches"}`;
+      resultsTitle.textContent = q ? `Matches for "${q}"` : "All Nearby Emergency Spares";
+      resultsSubtitle.textContent = `Ranked by ${q ? "fuzzy match + " : ""}distance from ${state.selectedLocation}${state.clusterFilter ? ` (${state.clusterFilter} only)` : ""}`;
+
+      if (state.results.length === 0) {
+        resultsList.innerHTML = `
+          <div class="bg-white dark:bg-[#12161F] border border-slate-200 dark:border-slate-800 rounded-lg p-8 text-center shadow-2xs">
+            <div class="w-10 h-10 rounded-full bg-slate-100 dark:bg-[#1C222D] text-slate-500 dark:text-slate-400 flex items-center justify-center mx-auto mb-3">
+              <i data-lucide="search-x" class="w-5 h-5"></i>
+            </div>
+            <h3 class="font-display text-base font-bold uppercase text-[#12161F] dark:text-white">No matching spares found</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">
+              Try shorter codes like <button type="button" onclick="triggerQuickSearch('6205 brg')" class="font-mono text-[#D9232D] font-semibold underline cursor-pointer">6205 brg</button> or
+              <button type="button" onclick="triggerQuickSearch('prox sensor')" class="font-mono text-[#D9232D] font-semibold underline cursor-pointer">prox sensor</button>,
+              or broadcast an urgent SOS to all Nagpur units.
+            </p>
+            <div class="mt-4">
+              <button type="button" onclick="openSosModalWithQuery()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#D9232D] hover:bg-[#B91C1C] text-white font-display font-bold uppercase tracking-wider text-xs shadow-xs cursor-pointer">
+                <i data-lucide="radio" class="w-3.5 h-3.5"></i>
+                <span>Broadcast Urgent SOS</span>
+              </button>
+            </div>
+          </div>
+        `;
+        refreshIcons();
+        return;
+      }
+
+      resultsList.innerHTML = "";
+      state.results.forEach((item, idx) => {
+        const card = document.createElement("article");
+        card.setAttribute("data-result-id", String(item.id));
+        card.className =
+          "bg-white dark:bg-[#12161F] border border-slate-200 dark:border-slate-800 rounded-lg p-4 shadow-2xs hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition-all cursor-pointer";
+
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+                <span class="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 dark:bg-[#1C222D] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                  #${idx + 1} &bull; ${escapeHtml(item.category)}
+                </span>
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded border ${availabilityBadgeClass(item.availability_type)}">
+                  ${escapeHtml(item.availability_type)}
+                </span>
+                ${state.query.trim() ? `<span class="font-mono text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-50 dark:bg-[#1C222D] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">${Math.round(item.match_score)}% match</span>` : ""}
+              </div>
+
+              <h3 class="text-sm sm:text-[15px] font-bold text-[#12161F] dark:text-white leading-snug">
+                ${escapeHtml(item.normalized_name)}
+              </h3>
+
+              <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                <span>Store register:</span>
+                <code class="font-mono text-[11px] px-2 py-0.5 rounded bg-[#F4F6F9] dark:bg-[#1C222D] text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                  ${escapeHtml(item.raw_name)}
+                </code>
+              </div>
+            </div>
+
+            <div class="text-right shrink-0 bg-[#12161F] dark:bg-[#1C222D] text-white rounded-md px-3 py-2 min-w-[88px] border border-transparent dark:border-slate-700 border-t-2 border-t-[#D9232D] dark:border-t-[#D9232D]">
+              <div class="font-mono text-xs sm:text-sm font-bold text-emerald-400">${item.pickup_eta_mins}m ETA</div>
+              <div class="font-mono text-[11px] text-slate-300 mt-0.5">${item.distance_km} km</div>
+            </div>
+          </div>
+
+          <div class="mt-3.5 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-bold text-xs sm:text-sm text-[#12161F] dark:text-white truncate">${escapeHtml(item.node_name)}</span>
+                ${item.verified ? `<span title="Verified Unit" class="inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/60"><i data-lucide="badge-check" class="w-3 h-3"></i>Verified</span>` : ""}
+              </div>
+              <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                <span class="px-2 py-0.5 rounded border text-[11px] font-medium ${nodeTypeBadgeClass(item.node_type)}">
+                  ${escapeHtml(item.node_type)}
+                </span>
+                <span>&bull;</span>
+                <span>${escapeHtml(item.cluster)}</span>
+                <span>&bull;</span>
+                <span class="font-mono font-semibold text-slate-700 dark:text-slate-200">${item.quantity} pcs (${escapeHtml(item.condition)})</span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              class="request-call-btn inline-flex items-center justify-center gap-1.5 shrink-0 px-3.5 py-2 rounded-md bg-[#12161F] dark:bg-[#1C222D] hover:bg-[#D9232D] dark:hover:bg-[#D9232D] border border-transparent dark:border-slate-700 text-white font-semibold text-xs transition-colors cursor-pointer"
+            >
+              <i data-lucide="phone-call" class="w-3.5 h-3.5"></i>
+              <span>Request / Call</span>
+            </button>
+          </div>
+        `;
+
+        card.addEventListener("click", (e) => {
+          if (e.target.closest(".request-call-btn")) {
+            e.stopPropagation();
+            highlightResultCard(item.id, true);
+            openContactModal(item);
+            return;
+          }
+          highlightResultCard(item.id, true);
+        });
+
+        resultsList.appendChild(card);
+      });
+      refreshIcons();
+    }
+
+    async function fetchNodes() {
+      const resp = await fetch("/api/nodes");
+      if (!resp.ok) throw new Error("Failed to load nodes");
+      const data = await resp.json();
+      state.allNodes = data.nodes || [];
+      const totalParts = state.allNodes.reduce((acc, n) => acc + (n.part_count || 0), 0);
+      kpiNetworkUnits.textContent = String(state.allNodes.length);
+      landingUnitsStat.textContent = `${state.allNodes.length}+ Verified MIDC Units`;
+      engineerNetworkStat.textContent = `${state.allNodes.length} units • ${totalParts} spares indexed`;
+      populateIngestNodes();
+    }
+
+    async function runSearch(fitMap = true) {
+      const coords = CLUSTERS[state.selectedLocation];
+      const params = new URLSearchParams({
+        q: state.query,
+        user_lat: String(coords.lat),
+        user_lng: String(coords.lng),
+      });
+      if (state.clusterFilter) {
+        params.set("cluster", state.clusterFilter);
+      }
+
+      const resp = await fetch(`/api/search?${params.toString()}`);
+      if (!resp.ok) throw new Error("Search request failed");
+      const data = await resp.json();
+      state.results = data.results || [];
+      state.activeResultId = null;
+
+      clearBtn.classList.toggle("hidden", !state.query.trim());
+      renderResults();
+      updateUserMarker();
+      renderMapPins(fitMap);
+    }
+
+    window.triggerQuickSearch = function (q) {
+      state.query = q;
+      searchInput.value = q;
+      runSearch(true);
+    };
+
+    searchForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      state.query = searchInput.value;
+      runSearch(true);
+    });
+
+    let searchDebounce = null;
+    searchInput.addEventListener("input", () => {
+      state.query = searchInput.value;
+      clearBtn.classList.toggle("hidden", !state.query.trim());
+      clearTimeout(searchDebounce);
+      searchDebounce = setTimeout(() => runSearch(true), 220);
+    });
+
+    clearBtn.addEventListener("click", () => {
+      state.query = "";
+      searchInput.value = "";
+      runSearch(true);
+      searchInput.focus();
+    });
+
+    document.querySelectorAll(".quick-chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const q = btn.getAttribute("data-query") || "";
+        window.triggerQuickSearch(q);
+      });
+    });
+
+    locationSelect.addEventListener("change", () => {
+      state.selectedLocation = locationSelect.value;
+      runSearch(true);
+    });
+
+    clusterFilter.addEventListener("change", () => {
+      state.clusterFilter = clusterFilter.value;
+      runSearch(true);
+    });
+
+    fitBoundsBtn.addEventListener("click", () => renderMapPins(true));
+
+    closeModalBtn.addEventListener("click", () => contactModal.classList.add("hidden"));
+    modalCancelBtn.addEventListener("click", () => contactModal.classList.add("hidden"));
+    contactModal.addEventListener("click", (e) => {
+      if (e.target === contactModal) contactModal.classList.add("hidden");
+    });
+    modalSendBtn.addEventListener("click", () => {
+      modalConfirmation.classList.remove("hidden");
+      refreshIcons();
+    });
+
+    // Engineer Photo Search
+    function showAiBanner(htmlText, isError = false) {
+      aiBannerText.innerHTML = htmlText;
+      aiBanner.className = isError
+        ? "flex items-center justify-between gap-3 px-4 py-2.5 rounded-lg text-xs font-medium border bg-red-50 border-red-200 text-[#D9232D]"
+        : "flex items-center justify-between gap-3 px-4 py-2.5 rounded-lg text-xs font-medium border bg-emerald-50 border-emerald-200 text-emerald-800";
+      refreshIcons();
+    }
+
+    function setPhotoSearchLoading(isLoading) {
+      photoSearchBtn.disabled = isLoading;
+      photoSearchIcon.classList.toggle("hidden", isLoading);
+      photoSearchSpinner.classList.toggle("hidden", !isLoading);
+      photoSearchLabel.textContent = isLoading ? "Analyzing..." : "Search by Photo";
+    }
+
+    aiBannerClose.addEventListener("click", () => aiBanner.classList.add("hidden"));
+    photoSearchBtn.addEventListener("click", () => photoSearchInput.click());
+
+    photoSearchInput.addEventListener("change", async () => {
+      const file = photoSearchInput.files && photoSearchInput.files[0];
+      if (!file) return;
+
+      setPhotoSearchLoading(true);
+      showAiBanner("<span>Analyzing part photo with Gemini Vision...</span>", false);
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("mode", "part_search");
+
+      try {
+        const resp = await fetch("/api/ingest/photo", {
+          method: "POST",
+          body: formData,
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          throw new Error(data.detail || "Photo identification failed");
+        }
+        const query = data.search_query || data.identified_part || "";
+        showAiBanner(
+          `<span>AI identified: <strong class="text-[#12161F]">${escapeHtml(data.identified_part)}</strong> (${escapeHtml(data.category)}) &rarr; searching <code class="font-mono bg-white px-1.5 py-0.5 rounded border border-emerald-200 text-[#12161F]">${escapeHtml(query)}</code></span>`,
+          false
+        );
+        if (query) {
+          window.triggerQuickSearch(query);
+        }
+      } catch (err) {
+        showAiBanner(`<span>Photo Search: ${escapeHtml(err.message)}</span>`, true);
+      } finally {
+        setPhotoSearchLoading(false);
+        photoSearchInput.value = "";
+      }
+    });
+
+    // Vendor Portal: One-Time Shop Selection + Embedded Messy Stock Uploader
+    function getSelectedVendorNode() {
+      if (!state.vendorNodeId) return null;
+      return state.allNodes.find((n) => n.id === state.vendorNodeId) || null;
+    }
+
+    function syncVendorShopView() {
+      const node = getSelectedVendorNode();
+      if (node) {
+        vendorShopOnboarding.classList.add("hidden");
+        vendorDashboard.classList.remove("hidden");
+        vendorSubheaderText.textContent = `Signed in as: ${node.name} (${node.cluster} • ${node.node_type})`;
+        vendorActiveShopLabel.textContent = `${node.name} (${node.cluster})`;
+      } else {
+        vendorShopOnboarding.classList.remove("hidden");
+        vendorDashboard.classList.add("hidden");
+        vendorSubheaderText.textContent = "Respond to live factory breakdown alerts and ingest stock registers with AI";
+      }
+    }
+
+    confirmVendorShopBtn.addEventListener("click", () => {
+      const chosenId = Number(vendorOnboardSelect.value);
+      if (!chosenId) return;
+      state.vendorNodeId = chosenId;
+      localStorage.setItem("sparepulse_vendor_node_id", String(chosenId));
+      syncVendorShopView();
+      renderSosFeed();
+      const node = getSelectedVendorNode();
+      showToast(`Shop saved: ${node ? node.name : "Your Unit"}`);
+    });
+
+    function populateIngestNodes() {
+      if (vendorOnboardSelect) {
+        vendorOnboardSelect.innerHTML = "";
+        for (const node of state.allNodes) {
+          const opt = document.createElement("option");
+          opt.value = String(node.id);
+          opt.textContent = `${node.name} (${node.cluster} • ${node.node_type})`;
+          vendorOnboardSelect.appendChild(opt);
+        }
+      }
+      syncVendorShopView();
+    }
+
+    function setIngestNotice(msg, type = "info") {
+      if (!msg) {
+        ingestNotice.classList.add("hidden");
+        return;
+      }
+      ingestNotice.className =
+        type === "error"
+          ? "px-3.5 py-2.5 rounded-md text-xs font-medium border bg-red-50 border-red-200 text-[#D9232D]"
+          : "px-3.5 py-2.5 rounded-md text-xs font-medium border bg-amber-50 border-amber-200 text-amber-900";
+      ingestNotice.textContent = msg;
+    }
+
+    function renderIngestPreview(sourceLabel = "gemini") {
+      previewCount.textContent = String(pendingIngestItems.length);
+      previewSourceBadge.textContent =
+        sourceLabel === "gemini" ? "Cleaned by Gemini AI" : "Cleaned via Pandas Fallback";
+      ingestPreviewBody.innerHTML = "";
+
+      pendingIngestItems.forEach((item, idx) => {
+        const tr = document.createElement("tr");
+        tr.className = "even:bg-[#F4F6F9]/70 dark:even:bg-[#1C222D]/50 hover:bg-slate-100/60 dark:hover:bg-slate-800/50 transition-colors";
+        tr.innerHTML = `
+          <td class="px-3 py-2.5 font-mono text-slate-600 dark:text-slate-300">${escapeHtml(item.raw_name)}</td>
+          <td class="px-1 py-2.5 text-center text-[#D9232D] font-mono font-bold">&rarr;</td>
+          <td class="px-3 py-2.5 font-bold text-[#12161F] dark:text-white">${escapeHtml(item.normalized_name)}</td>
+          <td class="px-3 py-2.5">
+            <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-[#1C222D] text-slate-700 dark:text-slate-200 font-medium border border-slate-200 dark:border-slate-700">${escapeHtml(item.category)}</span>
+          </td>
+          <td class="px-3 py-2.5 text-center font-mono font-bold text-[#12161F] dark:text-white">${item.quantity}</td>
+          <td class="px-3 py-2.5">
+            <span class="px-2 py-0.5 rounded border text-[11px] font-semibold ${availabilityBadgeClass(item.availability_type)}">
+              ${escapeHtml(item.availability_type)}
+            </span>
+          </td>
+          <td class="px-2 py-2.5 text-center">
+            <button type="button" data-drop-idx="${idx}" class="text-slate-400 hover:text-[#D9232D] p-1 rounded cursor-pointer" title="Remove row">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </td>
+        `;
+        ingestPreviewBody.appendChild(tr);
+      });
+
+      ingestPreviewBody.querySelectorAll("[data-drop-idx]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const idx = Number(btn.getAttribute("data-drop-idx"));
+          pendingIngestItems.splice(idx, 1);
+          renderIngestPreview(sourceLabel);
+        });
+      });
+
+      const hasItems = pendingIngestItems.length > 0;
+      ingestPreviewSection.classList.toggle("hidden", !hasItems);
+      publishStockBtn.disabled = !hasItems;
+      refreshIcons();
+    }
+
+    tabSpreadsheetBtn.addEventListener("click", () => {
+      tabSpreadsheetBtn.className = "inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 border-[#D9232D] text-[#12161F] dark:text-white cursor-pointer";
+      tabPhotoBtn.className = "inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-[#12161F] dark:hover:text-white cursor-pointer";
+      tabSpreadsheetPanel.classList.remove("hidden");
+      tabPhotoPanel.classList.add("hidden");
+      setIngestNotice("");
+    });
+
+    tabPhotoBtn.addEventListener("click", () => {
+      tabPhotoBtn.className = "inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 border-[#D9232D] text-[#12161F] dark:text-white cursor-pointer";
+      tabSpreadsheetBtn.className = "inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-[#12161F] dark:hover:text-white cursor-pointer";
+      tabPhotoPanel.classList.remove("hidden");
+      tabSpreadsheetPanel.classList.add("hidden");
+      setIngestNotice("");
+    });
+
+    async function handleSpreadsheetParse() {
+      if (isIngestParsing) return;
+      const file = spreadsheetFileInput.files && spreadsheetFileInput.files[0];
+      if (!file) {
+        setIngestNotice("Please choose a .csv or .xlsx file first.", "error");
+        return;
+      }
+      isIngestParsing = true;
+      const nodeId = String(state.vendorNodeId || "1");
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("node_id", nodeId);
+
+      setIngestNotice("");
+      ingestLoading.classList.remove("hidden");
+      ingestPreviewSection.classList.add("hidden");
+      publishStockBtn.disabled = true;
+
+      try {
+        const resp = await fetch("/api/ingest/file", { method: "POST", body: formData });
+        const data = await resp.json();
+        if (!resp.ok) {
+          throw new Error(data.detail || "Failed to parse spreadsheet");
+        }
+        pendingIngestItems = data.items || [];
+        if (data.warning) {
+          setIngestNotice(data.warning, "info");
+        }
+        if (pendingIngestItems.length === 0) {
+          setIngestNotice("No spare part rows were detected in this file.", "error");
+        }
+        renderIngestPreview(data.source || "gemini");
+      } catch (err) {
+        setIngestNotice(err.message, "error");
+      } finally {
+        isIngestParsing = false;
+        ingestLoading.classList.add("hidden");
+      }
+    }
+
+    async function handleRegisterPhotoParse() {
+      if (isIngestParsing) return;
+      const file = registerPhotoInput.files && registerPhotoInput.files[0];
+      if (!file) {
+        setIngestNotice("Please select a photo of a stock register first.", "error");
+        return;
+      }
+      isIngestParsing = true;
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("mode", "register");
+
+      setIngestNotice("");
+      ingestLoading.classList.remove("hidden");
+      ingestPreviewSection.classList.add("hidden");
+      publishStockBtn.disabled = true;
+
+      try {
+        const resp = await fetch("/api/ingest/photo", { method: "POST", body: formData });
+        const data = await resp.json();
+        if (!resp.ok) {
+          throw new Error(data.detail || "Failed to analyze register photo");
+        }
+        pendingIngestItems = data.items || [];
+        if (pendingIngestItems.length === 0) {
+          setIngestNotice("No spare parts could be read from this photo.", "error");
+        }
+        renderIngestPreview("gemini");
+      } catch (err) {
+        setIngestNotice(err.message, "error");
+      } finally {
+        isIngestParsing = false;
+        ingestLoading.classList.add("hidden");
+      }
+    }
+
+    parseFileBtn.addEventListener("click", handleSpreadsheetParse);
+    spreadsheetFileInput.addEventListener("change", handleSpreadsheetParse);
+    parsePhotoBtn.addEventListener("click", handleRegisterPhotoParse);
+    registerPhotoInput.addEventListener("change", handleRegisterPhotoParse);
+
+    publishStockBtn.addEventListener("click", async () => {
+      if (!pendingIngestItems.length) return;
+      const nodeId = Number(state.vendorNodeId || 1);
+      publishStockBtn.disabled = true;
+
+      try {
+        const resp = await fetch("/api/inventory/bulk", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ node_id: nodeId, items: pendingIngestItems }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          throw new Error(data.detail || "Failed to publish inventory");
+        }
+        pendingIngestItems = [];
+        ingestPreviewSection.classList.add("hidden");
+        spreadsheetFileInput.value = "";
+        registerPhotoInput.value = "";
+        setIngestNotice("");
+        await fetchNodes();
+        await runSearch(true);
+        showToast(`Published ${data.added_count} cleaned spares to ${data.node_name}`);
+      } catch (err) {
+        setIngestNotice(err.message, "error");
+        publishStockBtn.disabled = false;
+      }
+    });
+
+    // SOS Broadcast & Verified Pickup Pass
+    function openSosModalWithQuery() {
+      sosPartInput.value = searchInput.value.trim();
+      sosClusterSelect.value = state.selectedLocation;
+      sosFormError.classList.add("hidden");
+      sosModal.classList.remove("hidden");
+      refreshIcons();
+      setTimeout(() => sosPartInput.focus(), 50);
+    }
+    window.openSosModalWithQuery = openSosModalWithQuery;
+
+    function closeSosModal() {
+      sosModal.classList.add("hidden");
+    }
+
+    openSosModalBtn.addEventListener("click", openSosModalWithQuery);
+    closeSosModalBtn.addEventListener("click", closeSosModal);
+    cancelSosModalBtn.addEventListener("click", closeSosModal);
+    sosModal.addEventListener("click", (e) => {
+      if (e.target === sosModal) closeSosModal();
+    });
+    sosBroadcastDismiss.addEventListener("click", () => sosBroadcastBanner.classList.add("hidden"));
+
+    sosForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      sosFormError.classList.add("hidden");
+      submitSosBtn.disabled = true;
+
+      const payload = {
+        part_query: sosPartInput.value.trim(),
+        requester_name: sosFactoryInput.value.trim(),
+        requester_cluster: sosClusterSelect.value,
+        urgency: sosUrgencySelect.value,
+        deal_type: sosDealTypeSelect.value,
+      };
+
+      try {
+        const resp = await fetch("/api/sos", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          throw new Error(data.detail || "Failed to send SOS broadcast");
+        }
+        state.mySosIds.add(data.id);
+        upsertSosRequest(data);
+        closeSosModal();
+        const unitCount = state.allNodes.length || 15;
+        sosBroadcastText.textContent = `Broadcasting to ${unitCount} nearby Nagpur units for "${data.part_query}" — waiting for vendor claim`;
+        sosBroadcastBanner.classList.remove("hidden");
+        showToast(`Urgent SOS broadcasted for "${data.part_query}"`);
+      } catch (err) {
+        sosFormError.textContent = err.message;
+        sosFormError.classList.remove("hidden");
+      } finally {
+        submitSosBtn.disabled = false;
+      }
+    });
+
+    function upsertSosRequest(sosObj) {
+      const idx = state.sosRequests.findIndex((s) => s.id === sosObj.id);
+      if (idx >= 0) {
+        state.sosRequests[idx] = sosObj;
+      } else {
+        state.sosRequests.unshift(sosObj);
+      }
+      renderSosFeed();
+    }
+
+    function openPassModal(sosObj) {
+      activePassSos = sosObj;
+      const supplier = sosObj.claimed_node || {};
+      passCodeDisplay.textContent = sosObj.pass_code || "SP-0000";
+      passTimestamp.textContent = `Issued: ${String(sosObj.created_at || "").replace("T", " ")}`;
+      passPartName.textContent = sosObj.part_query;
+      passDealType.textContent =
+        sosObj.deal_type === "Emergency Borrow"
+          ? "Emergency Borrow — Return within 48 hrs"
+          : "Urgent Purchase";
+      passRequesterLine.textContent = `Requester: ${sosObj.requester_name} (${sosObj.requester_cluster})`;
+      passSupplierName.textContent = supplier.name || "Verified Nagpur Supplier";
+      passSupplierCluster.textContent = `${supplier.cluster || ""} • ${supplier.node_type || ""}`;
+      const phone = supplier.phone || "";
+      passSupplierPhone.textContent = phone;
+      passSupplierPhoneLink.href = `tel:${phone.replace(/\s+/g, "")}`;
+      passMapsLink.href = `https://www.google.com/maps/dir/?api=1&destination=${supplier.lat},${supplier.lng}`;
+      copyWhatsappLabel.textContent = "Copy WhatsApp Summary";
+      passModal.classList.remove("hidden");
+      refreshIcons();
+    }
+
+    function closePassModal() {
+      passModal.classList.add("hidden");
+    }
+
+    closePassModalBtn.addEventListener("click", closePassModal);
+    donePassBtn.addEventListener("click", closePassModal);
+    passModal.addEventListener("click", (e) => {
+      if (e.target === passModal) closePassModal();
+    });
+
+    copyWhatsappBtn.addEventListener("click", async () => {
+      if (!activePassSos) return;
+      const supplier = activePassSos.claimed_node || {};
+      const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${supplier.lat},${supplier.lng}`;
+      const summary = [
+        `*SparePulse Nagpur — Pickup Pass ${activePassSos.pass_code}*`,
+        `Part: ${activePassSos.part_query}`,
+        `Terms: ${activePassSos.deal_type === "Emergency Borrow" ? "Emergency Borrow (Return within 48 hrs)" : "Urgent Purchase"}`,
+        `Requester: ${activePassSos.requester_name} (${activePassSos.requester_cluster})`,
+        `Supplier: ${supplier.name} (${supplier.cluster})`,
+        `Phone: ${supplier.phone}`,
+        `Maps: ${mapsUrl}`,
+      ].join("\n");
+
+      try {
+        await navigator.clipboard.writeText(summary);
+      } catch (_err) {
+        const ta = document.createElement("textarea");
+        ta.value = summary;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      copyWhatsappLabel.textContent = "Copied WhatsApp Summary!";
+      showToast("WhatsApp dispatch summary copied to clipboard");
+      setTimeout(() => {
+        copyWhatsappLabel.textContent = "Copy WhatsApp Summary";
+      }, 2500);
+    });
+
+    function renderSosFeed() {
+      const openCount = state.sosRequests.filter((s) => s.status === "OPEN").length;
+      kpiOpenSos.textContent = String(openCount);
+      feedOpenSummary.textContent = `${openCount} open`;
+
+      if (state.sosRequests.length === 0) {
+        sosFeedList.innerHTML = `
+          <div class="bg-white dark:bg-[#12161F] border border-slate-200 dark:border-slate-800 rounded-md p-8 text-center">
+            <div class="w-10 h-10 rounded-full bg-slate-100 dark:bg-[#1C222D] text-slate-500 dark:text-slate-400 flex items-center justify-center mx-auto mb-2.5">
+              <i data-lucide="radio" class="w-5 h-5"></i>
+            </div>
+            <div class="font-display font-bold uppercase text-[#12161F] dark:text-white text-sm">No SOS broadcasts yet</div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Incoming breakdown alerts from Nagpur factories appear here live.</p>
+          </div>
+        `;
+        refreshIcons();
+        return;
+      }
+
+      sosFeedList.innerHTML = "";
+      state.sosRequests.forEach((sos) => {
+        const isOpen = sos.status === "OPEN";
+        const isCritical = sos.urgency === "Line Stopped - Critical";
+        const card = document.createElement("div");
+        card.setAttribute("data-sos-id", String(sos.id));
+        card.className = isOpen
+          ? "bg-white dark:bg-[#12161F] border border-red-200 dark:border-red-900/60 border-l-4 border-l-[#D9232D] dark:border-l-[#D9232D] rounded-md p-4 shadow-2xs space-y-3"
+          : "bg-white dark:bg-[#12161F] border border-slate-200 dark:border-slate-800 border-l-4 border-l-emerald-600 dark:border-l-emerald-500 rounded-md p-4 shadow-2xs space-y-2.5";
+
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+                ${
+                  isOpen
+                    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${isCritical ? "bg-[#D9232D] text-white" : "bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800"}"><span class="w-1.5 h-1.5 rounded-full bg-current animate-pulse"></span>${escapeHtml(sos.urgency)}</span>`
+                    : `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/60">CLAIMED &bull; ${escapeHtml(sos.pass_code || "")}</span>`
+                }
+                <span class="px-2 py-0.5 rounded text-[11px] font-medium bg-[#F4F6F9] dark:bg-[#1C222D] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">${escapeHtml(sos.deal_type)}</span>
+              </div>
+              <h4 class="text-sm font-bold text-[#12161F] dark:text-white">${escapeHtml(sos.part_query)}</h4>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                From <strong class="text-slate-800 dark:text-slate-200">${escapeHtml(sos.requester_name)}</strong> &bull; ${escapeHtml(sos.requester_cluster)}
+              </p>
+            </div>
+            <span class="text-[11px] font-mono text-slate-400 shrink-0">${escapeHtml(String(sos.created_at || "").slice(11, 16))}</span>
+          </div>
+
+          ${
+            isOpen
+              ? `
+                <div class="pt-2.5 border-t border-slate-100 dark:border-slate-800">
+                  <button
+                    type="button"
+                    class="claim-sos-btn w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-md bg-[#D9232D] hover:bg-[#B91C1C] text-white font-display font-bold uppercase tracking-wider text-xs shadow-2xs transition-colors cursor-pointer"
+                  >
+                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                    <span>I Have It — Issue Pass</span>
+                  </button>
+                </div>
+              `
+              : `
+                <div class="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                  <div class="text-xs text-slate-500 dark:text-slate-400 truncate">
+                    Claimed by <strong class="text-[#12161F] dark:text-white">${escapeHtml((sos.claimed_node && sos.claimed_node.name) || "Supplier")}</strong>
+                  </div>
+                  <button
+                    type="button"
+                    class="view-pass-btn shrink-0 px-3 py-1.5 rounded bg-[#12161F] dark:bg-[#1C222D] hover:bg-[#1C222D] dark:hover:bg-slate-700 border border-transparent dark:border-slate-700 text-white font-semibold text-xs transition-colors cursor-pointer"
+                  >
+                    View Pass
+                  </button>
+                </div>
+              `
+          }
+        `;
+
+        if (isOpen) {
+          const claimBtn = card.querySelector(".claim-sos-btn");
+          claimBtn.addEventListener("click", async () => {
+            const nodeId = Number(state.vendorNodeId || 1);
+            claimBtn.disabled = true;
+            claimBtn.textContent = "Issuing Pass...";
+            try {
+              const resp = await fetch(`/api/sos/${sos.id}/claim`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ node_id: nodeId }),
+              });
+              const data = await resp.json();
+              if (!resp.ok) {
+                throw new Error(data.detail || "Failed to claim SOS");
+              }
+              upsertSosRequest(data);
+              showToast(`Issued Pickup Pass ${data.pass_code} for ${data.part_query}`);
+            } catch (err) {
+              showToast(err.message);
+              claimBtn.disabled = false;
+              claimBtn.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4"></i><span>I Have It — Issue Pass</span>`;
+              refreshIcons();
+            }
+          });
+        } else {
+          const viewBtn = card.querySelector(".view-pass-btn");
+          viewBtn.addEventListener("click", () => openPassModal(sos));
+        }
+
+        sosFeedList.appendChild(card);
+      });
+      refreshIcons();
+    }
+
+    async function fetchSosRequests() {
+      const resp = await fetch("/api/sos");
+      if (!resp.ok) return;
+      const data = await resp.json();
+      state.sosRequests = data.requests || [];
+      renderSosFeed();
+    }
+
+    function connectSosStream() {
+      if (sosEventSource) {
+        sosEventSource.close();
+      }
+      sosEventSource = new EventSource("/api/sos/stream");
+      sosEventSource.onopen = () => {
+        sseStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span><span>Live SSE Stream Active</span>`;
+      };
+      sosEventSource.addEventListener("sos_created", (event) => {
+        const sosObj = JSON.parse(event.data);
+        upsertSosRequest(sosObj);
+      });
+      sosEventSource.addEventListener("sos_claimed", (event) => {
+        const sosObj = JSON.parse(event.data);
+        upsertSosRequest(sosObj);
+        if (state.mySosIds.has(sosObj.id)) {
+          sosBroadcastBanner.classList.add("hidden");
+          openPassModal(sosObj);
+        }
+      });
+      sosEventSource.onerror = () => {
+        sseStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>Reconnecting SSE...</span>`;
+      };
+    }
+
+    // Boot
+    (async function init() {
+      try {
+        applyTheme(document.documentElement.classList.contains("dark"));
+        searchInput.value = state.query;
+        setActiveView("landing");
+        await fetchNodes();
+        await Promise.all([runSearch(true), fetchSosRequests()]);
+        connectSosStream();
+      } catch (err) {
+        console.error("SparePulse initialization error:", err);
+      }
+    })();
+  </script>
+</body>
+</html>
