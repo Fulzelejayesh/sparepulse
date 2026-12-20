@@ -14,8 +14,8 @@ from typing import Literal, Optional
 import pandas as pd
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
-from fastapi.responses import FileResponse, Response, StreamingResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response, StreamingResponse
 from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
@@ -24,7 +24,6 @@ from rapidfuzz import fuzz
 from seed import DB_PATH, init_and_seed
 
 BASE_DIR = Path(__file__).resolve().parent
-STATIC_DIR = BASE_DIR / "static"
 
 load_dotenv(BASE_DIR / ".env")
 
@@ -51,6 +50,25 @@ class PartIdentification(BaseModel):
 class BulkInventoryRequest(BaseModel):
     node_id: int
     items: list[PartItem]
+
+
+class InventoryCreateRequest(BaseModel):
+    node_id: int
+    raw_name: str = Field(min_length=1)
+    normalized_name: str = Field(min_length=1)
+    category: CategoryType
+    quantity: int = Field(ge=1)
+    condition: ConditionType
+    availability_type: AvailabilityType
+
+
+class InventoryUpdateRequest(BaseModel):
+    raw_name: Optional[str] = Field(default=None, min_length=1)
+    normalized_name: Optional[str] = Field(default=None, min_length=1)
+    category: Optional[CategoryType] = None
+    quantity: Optional[int] = Field(default=None, ge=1)
+    condition: Optional[ConditionType] = None
+    availability_type: Optional[AvailabilityType] = None
 
 
 UrgencyType = Literal["Line Stopped - Critical", "High"]
@@ -89,7 +107,13 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="SparePulse Nagpur", lifespan=lifespan)
-app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 def get_db() -> sqlite3.Connection:
@@ -406,8 +430,8 @@ def _coerce_part_items(raw_items: list[dict]) -> list[dict]:
 
 
 @app.get("/")
-def serve_index():
-    return FileResponse(str(STATIC_DIR / "index.html"))
+def root():
+    return {"status": "ok", "service": "SparePulse Nagpur API", "docs": "/docs"}
 
 
 @app.get("/api/nodes")
@@ -663,6 +687,174 @@ async def ingest_photo(
             status_code=502,
             detail=f"Gemini Vision could not process this photo: {exc}",
         )
+
+
+def _fetch_inventory_item(conn: sqlite3.Connection, item_id: int) -> Optional[dict]:
+    row = conn.execute(
+        """
+        SELECT
+            i.id,
+            i.node_id,
+            i.raw_name,
+            i.normalized_name,
+            i.category,
+            i.quantity,
+            i.condition,
+            i.availability_type,
+            i.last_updated,
+            n.name AS node_name,
+            n.node_type,
+            n.cluster
+        FROM inventory i
+        JOIN nodes n ON n.id = i.node_id
+        WHERE i.id = ?
+        """,
+        (item_id,),
+    ).fetchone()
+    return dict(row) if row is not None else None
+
+
+@app.get("/api/inventory")
+def list_inventory(
+    node_id: Optional[int] = Query(default=None, description="Optional node ID filter"),
+    q: str = Query(default="", description="Optional search text"),
+    category: Optional[str] = Query(default=None, description="Optional category filter"),
+):
+    conn = get_db()
+    try:
+        sql = """
+            SELECT
+                i.id,
+                i.node_id,
+                i.raw_name,
+                i.normalized_name,
+                i.category,
+                i.quantity,
+                i.condition,
+                i.availability_type,
+                i.last_updated,
+                n.name AS node_name,
+                n.node_type,
+                n.cluster
+            FROM inventory i
+            JOIN nodes n ON n.id = i.node_id
+            WHERE 1=1
+        """
+        params: list[object] = []
+        if node_id is not None:
+            sql += " AND i.node_id = ?"
+            params.append(node_id)
+        if category and category.strip() and category.strip().lower() != "all":
+            sql += " AND i.category = ?"
+            params.append(category.strip())
+        if q.strip():
+            like_q = f"%{q.strip()}%"
+            sql += " AND (i.raw_name LIKE ? OR i.normalized_name LIKE ? OR i.category LIKE ?)"
+            params.extend([like_q, like_q, like_q])
+        sql += " ORDER BY i.last_updated DESC, i.id DESC"
+        rows = conn.execute(sql, params).fetchall()
+        items = [dict(r) for r in rows]
+        return {"count": len(items), "items": items}
+    finally:
+        conn.close()
+
+
+@app.get("/api/inventory/{item_id}")
+def get_inventory_item(item_id: int):
+    conn = get_db()
+    try:
+        item = _fetch_inventory_item(conn, item_id)
+        if item is None:
+            raise HTTPException(status_code=404, detail=f"Inventory item {item_id} not found.")
+        return item
+    finally:
+        conn.close()
+
+
+@app.post("/api/inventory", status_code=201)
+def create_inventory_item(payload: InventoryCreateRequest):
+    conn = get_db()
+    try:
+        node = conn.execute("SELECT id, name FROM nodes WHERE id = ?", (payload.node_id,)).fetchone()
+        if node is None:
+            raise HTTPException(status_code=404, detail=f"Node id {payload.node_id} not found.")
+
+        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M")
+        cursor = conn.execute(
+            """
+            INSERT INTO inventory (node_id, raw_name, normalized_name, category, quantity, condition, availability_type, last_updated)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                payload.node_id,
+                payload.raw_name.strip(),
+                payload.normalized_name.strip(),
+                payload.category,
+                payload.quantity,
+                payload.condition,
+                payload.availability_type,
+                timestamp,
+            ),
+        )
+        conn.commit()
+        created = _fetch_inventory_item(conn, cursor.lastrowid)
+        return created
+    finally:
+        conn.close()
+
+
+@app.put("/api/inventory/{item_id}")
+def update_inventory_item(item_id: int, payload: InventoryUpdateRequest):
+    conn = get_db()
+    try:
+        existing = conn.execute("SELECT * FROM inventory WHERE id = ?", (item_id,)).fetchone()
+        if existing is None:
+            raise HTTPException(status_code=404, detail=f"Inventory item {item_id} not found.")
+
+        updates: dict[str, object] = {}
+        if payload.raw_name is not None:
+            updates["raw_name"] = payload.raw_name.strip()
+        if payload.normalized_name is not None:
+            updates["normalized_name"] = payload.normalized_name.strip()
+        if payload.category is not None:
+            updates["category"] = payload.category
+        if payload.quantity is not None:
+            updates["quantity"] = payload.quantity
+        if payload.condition is not None:
+            updates["condition"] = payload.condition
+        if payload.availability_type is not None:
+            updates["availability_type"] = payload.availability_type
+
+        if not updates:
+            raise HTTPException(status_code=400, detail="No fields provided to update.")
+
+        updates["last_updated"] = datetime.now().strftime("%Y-%m-%d %H:%M")
+        set_clause = ", ".join(f"{col} = ?" for col in updates.keys())
+        params = list(updates.values()) + [item_id]
+        conn.execute(f"UPDATE inventory SET {set_clause} WHERE id = ?", params)
+        conn.commit()
+        return _fetch_inventory_item(conn, item_id)
+    finally:
+        conn.close()
+
+
+@app.delete("/api/inventory/{item_id}")
+def delete_inventory_item(item_id: int):
+    conn = get_db()
+    try:
+        existing = conn.execute("SELECT id, normalized_name, node_id FROM inventory WHERE id = ?", (item_id,)).fetchone()
+        if existing is None:
+            raise HTTPException(status_code=404, detail=f"Inventory item {item_id} not found.")
+        conn.execute("DELETE FROM inventory WHERE id = ?", (item_id,))
+        conn.commit()
+        return {
+            "status": "deleted",
+            "id": item_id,
+            "node_id": existing["node_id"],
+            "normalized_name": existing["normalized_name"],
+        }
+    finally:
+        conn.close()
 
 
 @app.post("/api/inventory/bulk")
