@@ -13,6 +13,36 @@ html,
 body {
   min-height: 100%;
   background-color: #f4f6f9;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#qr-only-reader video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}
+#qr-only-reader img {
+  display: none !important;
+}
+
+@keyframes qr-scan-line {
+  0% {
+    top: 12%;
+    opacity: 0.4;
+  }
+  50% {
+    top: 86%;
+    opacity: 1;
+  }
+  100% {
+    top: 12%;
+    opacity: 0.4;
+  }
+}
+
+.qr-scan-beam {
+  animation: qr-scan-line 2.2s ease-in-out infinite;
 }
 
 html.dark,

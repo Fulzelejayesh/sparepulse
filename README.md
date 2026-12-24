@@ -1,41 +1,70 @@
 # SparePulse Nagpur
 
-**Zero Downtime. Instant Local Spare Parts.**
+**Intelligent Machine Lifecycle & Local Spare-Part Procurement Platform.**
 
-A hyperlocal industrial emergency dispatch grid connecting stalled production lines across **Hingna MIDC, MIHAN, and Butibori MIDC** with nearby factory storerooms, local dealers, and verified repair hubs — cutting machine downtime from **hours to under 25 minutes**.
-
----
-
-## Why It Wins
-
-Every minute a production line sits idle costs factories lakhs. SparePulse replaces frantic phone trees and WhatsApp forwards with one unified dispatch layer:
-
-- **Dedicated Role Portals** — Clean, separate Next.js routes for **Factory Engineers** (`/engineer`) and **Vendors / Suppliers** (`/vendor`), launched from a focused role selector (`/`).
-- **Fuzzy Store-Register Search** — Finds parts even through messy shorthand (`6205 brg`, `prox sensor`, `v belt b52`) and ranks them by match quality + real pickup ETA on a live **Leaflet** map.
-- **Full Vendor Inventory CRUD** — Add, edit, and delete live spare-part listings with instant sync to Engineer search and `localStorage` persistence.
-- **Emergency Borrow & Pickup Passes** — Broadcast critical line-down **SOS alerts** and issue verified **`SP-XXXX` gate authorization passes** with one-click Google Maps directions and WhatsApp dispatch summaries.
-- **Zero-Cost Vercel Ready** — Ships with all **15 Nagpur MIDC nodes** and **49 industrial spares** built right into the Next.js frontend.
+SparePulse connects stalled production lines across **Hingna MIDC, MIHAN, and Butibori MIDC** with verified local suppliers and repair hubs — combining QR machine passports, rule-based spare-part compatibility matching, smart inventory onboarding, and repair vs replacement cost analysis.
 
 ---
 
-## Project Structure
+## Key Features
 
-```text
-sparepulse/
-├── frontend/          # Next.js (App Router) + TypeScript + Tailwind + Leaflet
-│   ├── app/
-│   │   ├── page.tsx            # Role selection landing (/)
-│   │   ├── engineer/page.tsx   # Engineer search, map & SOS (/engineer)
-│   │   └── vendor/page.tsx     # Vendor CRUD & live SOS queue (/vendor)
-│   ├── components/    # Bento UI, Leaflet map, CRUD manager & modals
-│   └── lib/           # Seeded Nagpur MIDC dataset + localStorage CRUD store
-├── vercel.json        # Single-service Next.js Vercel config
-└── README.md
-```
+1. **Mock Authentication & Role-Based Access (`/login`)**
+   - Persistent mock sessions (survive refreshes) protecting `/engineer/*` and `/vendor/*` routes.
+   - Engineers cannot access vendor routes and vice versa; no unrestricted portal switching when signed in.
+   - Centralized in `frontend/lib/auth.ts` so it can be swapped with Supabase Auth later.
+   - *Note: Mock authentication is for demonstration only, not production security.*
+
+2. **Machine Registry & QR Digital Passports (`/engineer/machines`, `/engineer/scan`)**
+   - Register machines, manage dynamic technical configurations, installed components, maintenance histories, and documents.
+   - Generate and download unique machine QR codes (`qrcode`) encoding only the machine URL.
+   - Scan QR codes via camera (`html5-qrcode`), QR image upload, or manual Machine ID entry.
+
+3. **Intelligent Spare-Part Compatibility Engine (`/engineer/search`)**
+   - Deterministic rule-based matching across manufacturers with category-specific rules, weights, and tolerances.
+   - Clearly separates **Exact Matches**, **Compatible Alternatives**, **Unverified** (missing critical specs), and **Disqualified** (critical mismatch) parts.
+   - Side-by-side part comparison and mandatory engineer verification checkbox before requesting alternatives.
+
+4. **Repair vs Replacement Engine (`/engineer/repairs`)**
+   - Compares replacement cost + procurement downtime vs repair cost range + turnaround downtime using your hourly production loss input.
+   - Transparently displays assumptions, distinguishes estimates from confirmed quotes, and never recommends unsafe/infeasible repairs.
+
+5. **Smart Inventory Onboarding (`/vendor/import`)**
+   - Real **Excel (`.xlsx`)** and **CSV** parsing using **SheetJS (`xlsx`)**, with downloadable `.xlsx` / `.csv` templates.
+   - Editable preview table highlighting missing fields, invalid values, and potential duplicates.
+   - **PDF & image** uploads use a clearly labelled **mock extraction adapter** (never silently fabricates missing specs).
+
+6. **Emergency SOS & Unified Data Layer**
+   - Broadcast critical line-down SOS alerts and issue verified `SP-XXXX` pickup passes.
+   - Centralized `localStorage` repository (`frontend/lib/repository.ts`) shared across both portals, ready for PostgreSQL/Supabase migration.
 
 ---
 
-## Quick Start
+## Demo Credentials
+
+All demo accounts use password: **`demo123`**
+
+| Role | Email | Organization |
+| --- | --- | --- |
+| **Engineer** | `engineer@sparepulse.demo` | Shree Ganesh Auto Works (Hingna MIDC) |
+| **Engineer** | `priya.eng@sparepulse.demo` | Orange City Precision Pvt Ltd (MIHAN) |
+| **Vendor** | `vendor@sparepulse.demo` | Nagpur Bearing & Belt House (Hingna MIDC) |
+| **Vendor** | `repair.vendor@sparepulse.demo` | Shree Sai Motor Rewinding & Spares (Hingna MIDC) |
+
+---
+
+## End-to-End Demo Workflow
+
+1. Sign in as **Engineer** (`engineer@sparepulse.demo` / `demo123`).
+2. Go to **Scan Machine** and enter `MCH-HNG-001` (or scan its QR code from the passport page).
+3. Open **Components** → click **Find compatible spares** on *Main Spindle Front Support Bearing*.
+4. Compare SKF exact match, NBC/FAG compatible alternatives, NSK unverified entry, and disqualified 6206 bearing.
+5. Open **Repair options** to compare replacement vs repair including hourly downtime loss.
+6. Verify and submit a procurement or repair request, then log completed work to the machine's **Maintenance History**.
+7. Sign out and sign in as **Vendor** (`vendor@sparepulse.demo` / `demo123`) to manage inventory, test **Smart Import** with the downloadable template, and accept/dispatch requests.
+
+---
+
+## Setup & Commands
 
 ```powershell
 cd frontend
@@ -43,20 +72,24 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`:
-- **`/`** — Choose your workspace (Engineer or Vendor)
-- **`/engineer`** — Search spares, explore the live Nagpur MIDC map, or broadcast an SOS
-- **`/vendor`** — Select your unit once, manage inventory with full Add / Edit / Delete CRUD, and claim SOS alerts
+Run unit tests (compatibility rules, RBAC, validation, repair calculations):
+
+```powershell
+cd frontend
+npx tsx --test tests/engines.test.ts
+```
+
+Production build:
+
+```powershell
+cd frontend
+npm run build
+```
 
 ---
 
-## Deploy on Vercel
-
-1. Push the repository to GitHub.
-2. Import the repo in Vercel — [vercel.json](file:///d:/hackathon/sparepulse/vercel.json) automatically builds `frontend/` as a single static Next.js app on the free tier.
-
----
-
-## Built For
-
-**Nagpur MIDC Industrial Cluster** — Hingna MIDC &bull; MIHAN &bull; Butibori MIDC
+## Mock Limitations (Transparent)
+- Authentication uses client-side mock credentials and `localStorage` sessions.
+- PDF and image inventory extraction uses a clearly labelled mock adapter rather than a live OCR/LLM service.
+- Machine document attachments are metadata references rather than hosted binary files.
+- Persistence uses browser `localStorage` behind `frontend/lib/repository.ts`.
