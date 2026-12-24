@@ -8,8 +8,8 @@ export default function AppLoader() {
   const [mounted, setMounted] = useState(true);
 
   useEffect(() => {
-    const fadeTimer = setTimeout(() => setVisible(false), 380);
-    const removeTimer = setTimeout(() => setMounted(false), 680);
+    const fadeTimer = setTimeout(() => setVisible(false), 550);
+    const removeTimer = setTimeout(() => setMounted(false), 900);
     return () => {
       clearTimeout(fadeTimer);
       clearTimeout(removeTimer);
@@ -26,10 +26,10 @@ export default function AppLoader() {
       }`}
     >
       <div className="w-12 h-12 rounded-2xl bg-[#12161F] dark:bg-[#1C222D] flex items-center justify-center shadow-lg">
-        <Zap className="w-6 h-6 text-[#D9232D] animate-pulse" />
+        <Zap className="w-6 h-6 text-[#D9232D]" />
       </div>
-      <div className="w-24 h-1 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-        <div className="h-full w-1/2 rounded-full bg-[#D9232D] animate-pulse" />
+      <div className="w-28 h-[3px] rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+        <div className="loader-beam h-full w-2/5 rounded-full bg-[#D9232D]" />
       </div>
     </div>
   );

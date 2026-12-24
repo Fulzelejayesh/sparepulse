@@ -53,11 +53,8 @@ export default function ScanMachinePage() {
             return;
           }
           handledRef.current = true;
-          qr.stop()
-            .catch(() => {})
-            .finally(() => {
-              router.push(`/engineer/machines/${found.id}`);
-            });
+          qr.stop().catch(() => {});
+          router.push(`/engineer/machines/${found.id}`);
         };
 
         const config = {

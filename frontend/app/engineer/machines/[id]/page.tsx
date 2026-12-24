@@ -51,6 +51,8 @@ export default function MachineDetailPage() {
   const [cfgValue, setCfgValue] = useState("");
   const [cfgUnit, setCfgUnit] = useState("");
 
+  const [isLocalhost, setIsLocalhost] = useState(false);
+
   useEffect(() => {
     const m = repoGetMachineById(machineId);
     if (!m) {
@@ -58,8 +60,15 @@ export default function MachineDetailPage() {
       return;
     }
     setMachine(m);
-    const origin = typeof window !== "undefined" ? window.location.origin : "";
-    const qrPayload = `${origin}/engineer/machines/${m.id}`;
+    const base =
+      process.env.NEXT_PUBLIC_SITE_URL ||
+      (typeof window !== "undefined" ? window.location.origin : "");
+    setIsLocalhost(
+      typeof window !== "undefined" &&
+        (window.location.hostname === "localhost" ||
+          window.location.hostname === "127.0.0.1")
+    );
+    const qrPayload = `${base}/engineer/machines/${m.id}`;
     QRCode.toDataURL(qrPayload, { width: 320, margin: 2, errorCorrectionLevel: "M" })
       .then(setQrDataUrl)
       .catch(() => {});
@@ -518,6 +527,11 @@ export default function MachineDetailPage() {
               <div className="inline-block p-4 rounded-2xl bg-white border border-slate-200">
                 <img src={qrDataUrl} alt={`QR ${machine.id}`} className="w-52 h-52" />
               </div>
+            )}
+            {isLocalhost && (
+              <p className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 rounded-2xl px-3 py-2">
+                Running on localhost — use the in-app scanner here. Phone camera opens this page once deployed or with <code className="font-mono">NEXT_PUBLIC_SITE_URL</code>.
+              </p>
             )}
             <div className="flex items-center justify-center gap-2 print:hidden">
               {qrDataUrl && (

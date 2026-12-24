@@ -28,11 +28,13 @@ export default function MyMachinesPage() {
   }, []);
 
   useEffect(() => {
-    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const base =
+      process.env.NEXT_PUBLIC_SITE_URL ||
+      (typeof window !== "undefined" ? window.location.origin : "");
     let cancelled = false;
     Promise.all(
       machines.map(async (m) => {
-        const url = await QRCode.toDataURL(`${origin}/engineer/machines/${m.id}`, {
+        const url = await QRCode.toDataURL(`${base}/engineer/machines/${m.id}`, {
           width: 320,
           margin: 2,
           errorCorrectionLevel: "M",
