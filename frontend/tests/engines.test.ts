@@ -80,15 +80,10 @@ test("rbac: protects engineer and vendor routes", () => {
   assert.equal(canAccessRoute(null, "/login"), true);
 });
 
-test("auth: accepts valid demo credentials and rejects invalid ones", () => {
-  const ok = authenticateUser("engineer@sparepulse.demo", "demo123");
-  assert.ok(ok.session);
-  assert.equal(ok.session?.user.role, "engineer");
-  assert.equal(ok.error, null);
-
-  const bad = authenticateUser("engineer@sparepulse.demo", "wrongpass");
-  assert.equal(bad.session, null);
-  assert.ok(bad.error);
+test("auth: validates empty credentials cleanly without hitting network", async () => {
+  const empty = await authenticateUser("", "");
+  assert.equal(empty.session, null);
+  assert.ok(empty.error);
 });
 
 // --- Inventory Validation ---

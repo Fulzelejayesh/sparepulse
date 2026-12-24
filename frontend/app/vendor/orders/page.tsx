@@ -20,9 +20,17 @@ export default function VendorOrdersPage() {
   const [activePass, setActivePass] = useState<SosRequestItem | null>(null);
   const [toast, setToast] = useState("");
 
-  const reload = () => {
-    setOrders(repoGetProcurementRequests({ vendor_node_id: vendorNodeId }));
-    setSosList(repoGetSosRequests());
+  const reload = async () => {
+    try {
+      const [ord, sos] = await Promise.all([
+        repoGetProcurementRequests({ vendor_node_id: vendorNodeId }),
+        repoGetSosRequests(),
+      ]);
+      setOrders(ord);
+      setSosList(sos);
+    } catch {
+      // ignore fetch error when env not yet configured
+    }
   };
 
   useEffect(() => {
@@ -103,10 +111,10 @@ export default function VendorOrdersPage() {
               {sos.status === "OPEN" ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    const updated = repoClaimSosRequest(sos.id, vendorNodeId);
+                  onClick={async () => {
+                    const updated = await repoClaimSosRequest(sos.id, vendorNodeId);
                     setToast(`Issued pass ${updated.pass_code}`);
-                    reload();
+                    await reload();
                   }}
                   className="px-4 py-2 rounded-full bg-[#D9232D] text-white text-xs font-semibold cursor-pointer"
                 >

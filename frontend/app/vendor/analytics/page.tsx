@@ -19,9 +19,22 @@ export default function VendorAnalyticsPage() {
   const [imports, setImports] = useState<ImportRecord[]>([]);
 
   useEffect(() => {
-    setInventory(repoGetInventory({ node_id: vendorNodeId }));
-    setOrders(repoGetProcurementRequests({ vendor_node_id: vendorNodeId }));
-    setImports(repoGetImportRecords(vendorNodeId));
+    let active = true;
+    Promise.all([
+      repoGetInventory({ node_id: vendorNodeId }),
+      repoGetProcurementRequests({ vendor_node_id: vendorNodeId }),
+      repoGetImportRecords(vendorNodeId),
+    ])
+      .then(([inv, ord, imp]) => {
+        if (!active) return;
+        setInventory(inv);
+        setOrders(ord);
+        setImports(imp);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [vendorNodeId]);
 
   const inventoryValue = inventory.reduce((sum, i) => sum + i.quantity * i.unit_price_inr, 0);

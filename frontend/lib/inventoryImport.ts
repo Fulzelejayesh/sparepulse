@@ -183,15 +183,82 @@ export async function parseSpreadsheetFile(
   return { rows, sourceType, isMock: false };
 }
 
-// Clearly labelled MOCK extraction adapter for PDF invoices & images.
-// Leaves missing technical specifications blank rather than fabricating them.
+// Live Gemini API extraction for PDF invoices & images via POST /api/ai/extract.
+// Falls back to the clearly labelled mock adapter ONLY if GEMINI_API_KEY is not configured (503).
 export async function mockExtractDocumentFile(
   file: File,
   existing: InventoryItem[],
   vendorNodeId: number
-): Promise<{ rows: ImportRowDraft[]; sourceType: ImportSourceType; isMock: true; notice: string }> {
+): Promise<{ rows: ImportRowDraft[]; sourceType: ImportSourceType; isMock: boolean; notice: string }> {
   const lower = file.name.toLowerCase();
   const sourceType: ImportSourceType = lower.endsWith(".pdf") ? "pdf" : "image";
+
+  try {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("mode", sourceType);
+    const res = await fetch("/api/ai/extract", { method: "POST", body: formData });
+    if (res.ok) {
+      const data = (await res.json()) as {
+        model?: string;
+        items?: Array<{
+          raw_name: string;
+          normalized_name: string;
+          model_number?: string;
+          manufacturer?: string;
+          category: CategoryType;
+          description?: string;
+          quantity: number;
+          unit_price_inr?: number;
+          lead_time_hours?: number;
+          condition: ConditionType;
+          availability_type: AvailabilityType;
+          specs?: PartSpecs;
+        }>;
+      };
+      const rows = (data.items || []).map((item, i) =>
+        revalidateImportDraft(
+          {
+            row_id: `ai-${Date.now()}-${i}`,
+            raw_name: item.raw_name || item.normalized_name,
+            normalized_name: item.normalized_name,
+            model_number: item.model_number || "",
+            manufacturer: item.manufacturer || "",
+            category: item.category || "",
+            description: item.description || "",
+            quantity: String(item.quantity ?? ""),
+            unit_price_inr:
+              item.unit_price_inr !== undefined ? String(item.unit_price_inr) : "",
+            lead_time_hours:
+              item.lead_time_hours !== undefined ? String(item.lead_time_hours) : "",
+            condition: item.condition || "New",
+            availability_type: item.availability_type || "Sell",
+            specs: item.specs || {},
+            issues: [],
+            is_duplicate: false,
+            selected: true,
+          },
+          existing,
+          vendorNodeId
+        )
+      );
+      return {
+        rows,
+        sourceType,
+        isMock: false,
+        notice: `Extracted ${rows.length} rows from "${file.name}" using Gemini (${data.model || "gemini-2.5-flash"}). Verify specs and quantities before importing.`,
+      };
+    }
+    if (res.status !== 503) {
+      const errData = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(errData.error || `AI extraction failed (${res.status})`);
+    }
+  } catch (err) {
+    // Re-throw real API errors; only fall back to mock when GEMINI_API_KEY is unconfigured (503)
+    if (err instanceof Error && !err.message.includes("Failed to fetch")) {
+      throw err;
+    }
+  }
 
   const simulatedRawRows: Record<string, unknown>[] =
     sourceType === "pdf"
@@ -254,7 +321,7 @@ export async function mockExtractDocumentFile(
     rows,
     sourceType,
     isMock: true,
-    notice: `Mock ${sourceType.toUpperCase()} extraction adapter used for "${file.name}". Missing fields were intentionally left blank for vendor verification. Connect an OCR/LLM provider in lib/inventoryImport.ts for production extraction.`,
+    notice: `GEMINI_API_KEY not configured — showing mock ${sourceType.toUpperCase()} preview for "${file.name}". Add GEMINI_API_KEY to .env.local for live AI extraction.`,
   };
 }
 

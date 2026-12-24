@@ -604,7 +604,7 @@ export default function VendorInventoryCrud({
                     setFormData((f) => ({ ...f, raw_name: e.target.value }))
                   }
                   placeholder="e.g., SKF 6205 ball brg"
-                  className="w-full px-4 py-2.5 text-sm font-mono bg-[#F4F6F9] dark:bg-[#1C222D] text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 rounded-2xl focus:outline-none focus:bg-white focus:border-[#D9232D]"
+                  className="w-full px-4 py-2.5 text-sm font-mono bg-[#F4F6F9] dark:bg-[#1C222D] text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 rounded-2xl focus:outline-none focus:bg-white dark:focus:bg-[#12161F] focus:border-[#D9232D]"
                 />
               </div>
 
@@ -620,7 +620,7 @@ export default function VendorInventoryCrud({
                     setFormData((f) => ({ ...f, normalized_name: e.target.value }))
                   }
                   placeholder="e.g., SKF 6205 Deep Groove Ball Bearing 25x52x15mm"
-                  className="w-full px-4 py-2.5 text-sm bg-[#F4F6F9] dark:bg-[#1C222D] text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 rounded-2xl focus:outline-none focus:bg-white focus:border-[#D9232D]"
+                  className="w-full px-4 py-2.5 text-sm bg-[#F4F6F9] dark:bg-[#1C222D] text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 rounded-2xl focus:outline-none focus:bg-white dark:focus:bg-[#12161F] focus:border-[#D9232D]"
                 />
               </div>
 
@@ -662,7 +662,7 @@ export default function VendorInventoryCrud({
                         quantity: Math.max(1, Number(e.target.value) || 1),
                       }))
                     }
-                    className="w-full px-4 py-2.5 text-sm font-mono bg-[#F4F6F9] dark:bg-[#1C222D] text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 rounded-2xl focus:outline-none focus:bg-white focus:border-[#D9232D]"
+                    className="w-full px-4 py-2.5 text-sm font-mono bg-[#F4F6F9] dark:bg-[#1C222D] text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 rounded-2xl focus:outline-none focus:bg-white dark:focus:bg-[#12161F] focus:border-[#D9232D]"
                   />
                 </div>
               </div>

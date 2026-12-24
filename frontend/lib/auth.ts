@@ -1,10 +1,7 @@
 import { SEED_USERS } from "./seedData";
 import type { AuthSession, User, UserRole } from "./types";
 
-const SESSION_KEY = "sparepulse_auth_session_v1";
-
-// Provider-independent authentication interface.
-// Swap the implementation below with Supabase Auth (or another IdP) without changing UI components.
+// Demo credentials shown on /login (seeded into Supabase Auth via scripts/seed.ts).
 export const DEMO_CREDENTIALS = SEED_USERS.map((u) => ({
   name: u.name,
   email: u.email,
@@ -14,72 +11,49 @@ export const DEMO_CREDENTIALS = SEED_USERS.map((u) => ({
   designation: u.designation,
 }));
 
-function stripPassword(u: User & { demo_password?: string }): User {
-  const { demo_password: _ignored, ...safe } = u;
-  void _ignored;
-  return safe;
-}
-
-let memorySession: AuthSession | null = null;
-
-export function authenticateUser(
+export async function authenticateUser(
   email: string,
   password: string
-): { session: AuthSession | null; error: string | null } {
+): Promise<{ session: AuthSession | null; error: string | null }> {
   const normalizedEmail = email.trim().toLowerCase();
   if (!normalizedEmail || !password) {
     return { session: null, error: "Please enter both email and password." };
   }
-  const found = SEED_USERS.find(
-    (u) => u.email.toLowerCase() === normalizedEmail
-  );
-  if (!found || found.demo_password !== password) {
+  try {
+    const res = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: normalizedEmail, password }),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      session?: AuthSession;
+      error?: string;
+    };
+    if (!res.ok || !data.session) {
+      return { session: null, error: data.error || "Invalid email or password." };
+    }
+    return { session: data.session, error: null };
+  } catch (err) {
     return {
       session: null,
-      error: "Invalid demo credentials. Use one of the demo accounts shown below.",
+      error: err instanceof Error ? err.message : "Network error while signing in.",
     };
   }
-
-  const session: AuthSession = {
-    user: stripPassword(found),
-    token: `mock-jwt-${found.id}-${Date.now()}`,
-    logged_in_at: new Date().toISOString(),
-    is_mock: true,
-  };
-  saveSession(session);
-  return { session, error: null };
 }
 
-export function saveSession(session: AuthSession | null): void {
-  memorySession = session;
-  if (typeof window === "undefined") return;
+export async function fetchSession(): Promise<AuthSession | null> {
   try {
-    if (session) {
-      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-    } else {
-      localStorage.removeItem(SESSION_KEY);
-    }
-  } catch {
-    // ignore storage errors in restricted contexts
-  }
-}
-
-export function getSession(): AuthSession | null {
-  if (typeof window === "undefined") return memorySession;
-  try {
-    const raw = localStorage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as AuthSession;
-    if (!parsed?.user?.id || !parsed?.user?.role) return null;
-    memorySession = parsed;
-    return parsed;
+    const res = await fetch("/api/auth/session", { cache: "no-store" });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { session: AuthSession | null };
+    return data.session ?? null;
   } catch {
     return null;
   }
 }
 
-export function logoutUser(): void {
-  saveSession(null);
+export async function logoutUser(): Promise<void> {
+  await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
 }
 
 export function getDefaultRouteForRole(role: UserRole): string {
@@ -96,13 +70,85 @@ export function canAccessRoute(role: UserRole | null, pathname: string): boolean
   return true;
 }
 
-export function updateSessionUser(patch: Partial<User>): AuthSession | null {
-  const current = getSession();
-  if (!current) return null;
-  const updated: AuthSession = {
-    ...current,
-    user: { ...current.user, ...patch, id: current.user.id, role: current.user.role },
-  };
-  saveSession(updated);
-  return updated;
+export async function updateSessionUser(patch: Partial<User>): Promise<User | null> {
+  const res = await fetch("/api/auth/session", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(patch),
+  });
+  if (!res.ok) return null;
+  const data = (await res.json()) as { user: User };
+  return data.user ?? null;
+}
+
+export async function signupUser(payload: {
+  name: string;
+  email: string;
+  password: string;
+  role: UserRole;
+  organization?: string;
+  cluster?: string;
+  designation?: string;
+  vendor_node_id?: number;
+}): Promise<{ user: User | null; error: string | null }> {
+  try {
+    const res = await fetch("/api/auth/signup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = (await res.json().catch(() => ({}))) as { user?: User; error?: string };
+    if (!res.ok || !data.user) {
+      return { user: null, error: data.error || "Sign-up failed." };
+    }
+    return { user: data.user, error: null };
+  } catch (err) {
+    return { user: null, error: err instanceof Error ? err.message : "Network error." };
+  }
+}
+
+export async function requestPasswordReset(
+  email: string
+): Promise<{ ok: boolean; message?: string; error?: string }> {
+  try {
+    const res = await fetch("/api/auth/forgot-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      message?: string;
+      error?: string;
+    };
+    if (!res.ok) {
+      return { ok: false, error: data.error || "Could not send reset email." };
+    }
+    return { ok: true, message: data.message };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Network error." };
+  }
+}
+
+export async function updateUserPassword(
+  password: string
+): Promise<{ ok: boolean; message?: string; error?: string }> {
+  try {
+    const res = await fetch("/api/auth/reset-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password }),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      message?: string;
+      error?: string;
+    };
+    if (!res.ok) {
+      return { ok: false, error: data.error || "Could not update password." };
+    }
+    return { ok: true, message: data.message };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Network error." };
+  }
 }

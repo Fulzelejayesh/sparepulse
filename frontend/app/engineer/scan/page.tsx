@@ -35,10 +35,10 @@ export default function ScanMachinePage() {
     let instance: { stop: () => Promise<void>; clear: () => void; isScanning?: boolean } | null =
       null;
 
-    const navigateToMachine = (decodedText: string) => {
+    const navigateToMachine = async (decodedText: string) => {
       if (handledRef.current) return;
       const id = extractMachineId(decodedText);
-      const found = repoGetMachineById(id);
+      const found = await repoGetMachineById(id);
 
       if (!found) {
         setError(`No machine found for QR "${id}"`);

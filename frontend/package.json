@@ -6,15 +6,21 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "seed": "npx tsx scripts/seed.ts",
+    "test:engines": "npx tsx --test tests/engines.test.ts",
+    "test:api": "npx tsx scripts/test-backend.ts"
   },
   "dependencies": {
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.121.0",
     "@types/leaflet": "^1.9.23",
     "@types/qrcode": "^1.5.6",
     "html5-qrcode": "^2.3.9",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.94.0",
     "next": "16.5.3",
+    "nodemailer": "^11.1.0",
     "qrcode": "^1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -23,6 +29,7 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",

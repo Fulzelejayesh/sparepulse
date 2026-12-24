@@ -10,7 +10,7 @@ import {
 } from "react";
 import {
   authenticateUser,
-  getSession,
+  fetchSession,
   logoutUser,
   updateSessionUser,
 } from "@/lib/auth";
@@ -20,9 +20,12 @@ interface AuthContextValue {
   session: AuthSession | null;
   user: User | null;
   ready: boolean;
-  login: (email: string, password: string) => { ok: boolean; error?: string; user?: User };
-  logout: () => void;
-  updateProfile: (patch: Partial<User>) => void;
+  login: (
+    email: string,
+    password: string
+  ) => Promise<{ ok: boolean; error?: string; user?: User }>;
+  logout: () => Promise<void>;
+  updateProfile: (patch: Partial<User>) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -32,12 +35,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    setSession(getSession());
-    setReady(true);
+    let active = true;
+    fetchSession().then((s) => {
+      if (active) {
+        setSession(s);
+        setReady(true);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const login = useCallback((email: string, password: string) => {
-    const res = authenticateUser(email, password);
+  const login = useCallback(async (email: string, password: string) => {
+    const res = await authenticateUser(email, password);
     if (res.session) {
       setSession(res.session);
       return { ok: true, user: res.session.user };
@@ -45,14 +56,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { ok: false, error: res.error || "Login failed." };
   }, []);
 
-  const logout = useCallback(() => {
-    logoutUser();
+  const logout = useCallback(async () => {
+    await logoutUser();
     setSession(null);
   }, []);
 
-  const updateProfile = useCallback((patch: Partial<User>) => {
-    const updated = updateSessionUser(patch);
-    if (updated) setSession(updated);
+  const updateProfile = useCallback(async (patch: Partial<User>) => {
+    const updatedUser = await updateSessionUser(patch);
+    if (updatedUser) {
+      setSession((prev) => (prev ? { ...prev, user: updatedUser } : prev));
+    }
   }, []);
 
   return (

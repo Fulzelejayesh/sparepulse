@@ -36,10 +36,24 @@ export default function VendorOverviewPage() {
   const [imports, setImports] = useState<ImportRecord[]>([]);
 
   useEffect(() => {
-    setInventory(repoGetInventory({ node_id: vendorNodeId }));
-    setProcurements(repoGetProcurementRequests({ vendor_node_id: vendorNodeId }));
-    setRepairs(repoGetRepairRequests({ vendor_node_id: vendorNodeId }));
-    setImports(repoGetImportRecords(vendorNodeId));
+    let active = true;
+    Promise.all([
+      repoGetInventory({ node_id: vendorNodeId }),
+      repoGetProcurementRequests({ vendor_node_id: vendorNodeId }),
+      repoGetRepairRequests({ vendor_node_id: vendorNodeId }),
+      repoGetImportRecords(vendorNodeId),
+    ])
+      .then(([inv, proc, rep, imp]) => {
+        if (!active) return;
+        setInventory(inv);
+        setProcurements(proc);
+        setRepairs(rep);
+        setImports(imp);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [vendorNodeId]);
 
   const lowStock = inventory.filter((i) => isLowStock(i));

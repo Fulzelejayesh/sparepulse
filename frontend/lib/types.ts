@@ -16,7 +16,7 @@ export interface AuthSession {
   user: User;
   token: string;
   logged_in_at: string;
-  is_mock: true;
+  is_mock: boolean;
 }
 
 export type CategoryType =

@@ -50,7 +50,15 @@ export default function VendorSmartImportPage() {
   } | null>(null);
 
   useEffect(() => {
-    setExisting(repoGetInventory({ node_id: vendorNodeId }));
+    let active = true;
+    repoGetInventory({ node_id: vendorNodeId })
+      .then((list) => {
+        if (active) setExisting(list);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [vendorNodeId]);
 
   const handleFile = async (file: File) => {
@@ -94,59 +102,68 @@ export default function VendorSmartImportPage() {
     );
   };
 
-  const handleImport = () => {
+  const handleImport = async () => {
     let imported = 0;
     let skipped = 0;
     let failed = 0;
 
-    for (const r of rows) {
-      if (!r.selected) {
-        skipped += 1;
-        continue;
-      }
-      const hasBlockingIssue =
-        !r.normalized_name.trim() ||
-        !r.category ||
-        Number.isNaN(Number(r.quantity)) ||
-        Number(r.quantity) < 1;
+    setLoading(true);
+    setError("");
+    try {
+      for (const r of rows) {
+        if (!r.selected) {
+          skipped += 1;
+          continue;
+        }
+        const hasBlockingIssue =
+          !r.normalized_name.trim() ||
+          !r.category ||
+          Number.isNaN(Number(r.quantity)) ||
+          Number(r.quantity) < 1;
 
-      if (hasBlockingIssue) {
-        failed += 1;
-        continue;
+        if (hasBlockingIssue) {
+          failed += 1;
+          continue;
+        }
+
+        await repoCreateInventoryItem({
+          node_id: vendorNodeId,
+          raw_name: r.raw_name || r.normalized_name,
+          normalized_name: r.normalized_name.trim(),
+          model_number: r.model_number.trim(),
+          manufacturer: r.manufacturer.trim(),
+          category: r.category as CategoryType,
+          description: r.description.trim(),
+          quantity: Number(r.quantity),
+          unit_price_inr: r.unit_price_inr !== "" ? Number(r.unit_price_inr) : 0,
+          lead_time_hours: r.lead_time_hours !== "" ? Number(r.lead_time_hours) : 1,
+          condition: r.condition,
+          availability_type: r.availability_type,
+          specs: r.specs,
+        });
+        imported += 1;
       }
 
-      repoCreateInventoryItem({
-        node_id: vendorNodeId,
-        raw_name: r.raw_name || r.normalized_name,
-        normalized_name: r.normalized_name.trim(),
-        model_number: r.model_number.trim(),
-        manufacturer: r.manufacturer.trim(),
-        category: r.category as CategoryType,
-        description: r.description.trim(),
-        quantity: Number(r.quantity),
-        unit_price_inr: r.unit_price_inr !== "" ? Number(r.unit_price_inr) : 0,
-        lead_time_hours: r.lead_time_hours !== "" ? Number(r.lead_time_hours) : 1,
-        condition: r.condition,
-        availability_type: r.availability_type,
-        specs: r.specs,
+      await repoAddImportRecord({
+        vendor_node_id: vendorNodeId,
+        filename: filename || "import",
+        source_type: sourceType,
+        is_mock_extraction: isMock,
+        total_rows: rows.length,
+        imported_count: imported,
+        skipped_count: skipped,
+        failed_count: failed,
       });
-      imported += 1;
+
+      setSummary({ imported, skipped, failed });
+      const refreshed = await repoGetInventory({ node_id: vendorNodeId });
+      setExisting(refreshed);
+      setRows([]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Import failed.");
+    } finally {
+      setLoading(false);
     }
-
-    repoAddImportRecord({
-      vendor_node_id: vendorNodeId,
-      filename: filename || "import",
-      source_type: sourceType,
-      is_mock_extraction: isMock,
-      total_rows: rows.length,
-      imported_count: imported,
-      skipped_count: skipped,
-      failed_count: failed,
-    });
-
-    setSummary({ imported, skipped, failed });
-    setExisting(repoGetInventory({ node_id: vendorNodeId }));
-    setRows([]);
   };
 
   return (

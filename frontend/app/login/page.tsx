@@ -30,11 +30,11 @@ function LoginForm() {
     }
   }, [ready, user, nextPath, router]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setSubmitting(true);
-    const res = login(email, password);
+    const res = await login(email, password);
     if (!res.ok || !res.user) {
       setError(res.error || "Invalid credentials.");
       setSubmitting(false);

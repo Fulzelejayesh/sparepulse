@@ -24,7 +24,15 @@ export default function MyMachinesPage() {
   });
 
   useEffect(() => {
-    setMachines(repoGetMachines());
+    let active = true;
+    repoGetMachines()
+      .then((list) => {
+        if (active) setMachines(list);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -59,10 +67,10 @@ export default function MyMachinesPage() {
     );
   });
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim()) return;
-    repoCreateMachine({
+    await repoCreateMachine({
       name: form.name.trim(),
       category: "Industrial Machine",
       manufacturer: form.manufacturer.trim() || "OEM",
@@ -76,7 +84,8 @@ export default function MyMachinesPage() {
       hourly_downtime_loss_inr: 3500,
       configuration: { custom_fields: [] },
     });
-    setMachines(repoGetMachines());
+    const refreshed = await repoGetMachines();
+    setMachines(refreshed);
     setModalOpen(false);
     setForm({
       name: "",

@@ -54,35 +54,48 @@ export default function MachineDetailPage() {
   const [isLocalhost, setIsLocalhost] = useState(false);
 
   useEffect(() => {
-    const m = repoGetMachineById(machineId);
-    if (!m) {
-      setNotFound(true);
-      return;
-    }
-    setMachine(m);
-    const base =
-      process.env.NEXT_PUBLIC_SITE_URL ||
-      (typeof window !== "undefined" ? window.location.origin : "");
+    let active = true;
     setIsLocalhost(
       typeof window !== "undefined" &&
         (window.location.hostname === "localhost" ||
           window.location.hostname === "127.0.0.1")
     );
-    const qrPayload = `${base}/engineer/machines/${m.id}`;
-    QRCode.toDataURL(qrPayload, { width: 320, margin: 2, errorCorrectionLevel: "M" })
-      .then(setQrDataUrl)
-      .catch(() => {});
+    repoGetMachineById(machineId)
+      .then((m) => {
+        if (!active) return;
+        if (!m) {
+          setNotFound(true);
+          return;
+        }
+        setMachine(m);
+        const base =
+          process.env.NEXT_PUBLIC_SITE_URL ||
+          (typeof window !== "undefined" ? window.location.origin : "");
+        const qrPayload = `${base}/engineer/machines/${m.id}`;
+        QRCode.toDataURL(qrPayload, { width: 320, margin: 2, errorCorrectionLevel: "M" })
+          .then((url) => {
+            if (active) setQrDataUrl(url);
+          })
+          .catch(() => {});
+      })
+      .catch(() => {
+        if (active) setNotFound(true);
+      });
+    return () => {
+      active = false;
+    };
   }, [machineId]);
 
-  const handleStatusChange = (status: MachineStatus) => {
+  const handleStatusChange = async (status: MachineStatus) => {
     if (!machine) return;
-    setMachine(repoUpdateMachine(machine.id, { status }));
+    const updated = await repoUpdateMachine(machine.id, { status });
+    setMachine(updated);
   };
 
-  const handleAddMaintenance = (e: React.FormEvent) => {
+  const handleAddMaintenance = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!machine || !mntSummary.trim()) return;
-    const updated = repoAddMaintenanceRecord(machine.id, {
+    const updated = await repoAddMaintenanceRecord(machine.id, {
       type: mntType,
       date: new Date().toISOString().slice(0, 10),
       summary: mntSummary.trim(),
@@ -98,7 +111,7 @@ export default function MachineDetailPage() {
     setMntNotes("");
   };
 
-  const handleAddCustomConfig = (e: React.FormEvent) => {
+  const handleAddCustomConfig = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!machine || !cfgLabel.trim() || !cfgValue.trim()) return;
     const nextFields = [
@@ -110,11 +123,10 @@ export default function MachineDetailPage() {
         unit: cfgUnit.trim() || undefined,
       },
     ];
-    setMachine(
-      repoUpdateMachine(machine.id, {
-        configuration: { ...machine.configuration, custom_fields: nextFields },
-      })
-    );
+    const updated = await repoUpdateMachine(machine.id, {
+      configuration: { ...machine.configuration, custom_fields: nextFields },
+    });
+    setMachine(updated);
     setCfgLabel("");
     setCfgValue("");
     setCfgUnit("");

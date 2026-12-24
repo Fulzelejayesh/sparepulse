@@ -25,13 +25,21 @@ export default function VendorRepairsPage() {
   const [feasible, setFeasible] = useState(true);
 
   useEffect(() => {
-    setServices(repoGetRepairServices(vendorNodeId));
+    let active = true;
+    repoGetRepairServices(vendorNodeId)
+      .then((list) => {
+        if (active) setServices(list);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [vendorNodeId]);
 
-  const handleAdd = (e: React.FormEvent) => {
+  const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
-    repoCreateRepairService({
+    await repoCreateRepairService({
       vendor_node_id: vendorNodeId,
       vendor_name: user?.organization || "Vendor",
       cluster: user?.cluster || "Hingna MIDC",
@@ -46,7 +54,7 @@ export default function VendorRepairsPage() {
       technically_feasible: feasible,
       description: `Offered by ${user?.organization || "Vendor"}.`,
     });
-    setServices(repoGetRepairServices(vendorNodeId));
+    setServices(await repoGetRepairServices(vendorNodeId));
     setTitle("");
   };
 
@@ -91,9 +99,9 @@ export default function VendorRepairsPage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    repoDeleteRepairService(s.id);
-                    setServices(repoGetRepairServices(vendorNodeId));
+                  onClick={async () => {
+                    await repoDeleteRepairService(s.id);
+                    setServices(await repoGetRepairServices(vendorNodeId));
                   }}
                   className="p-2 rounded-full text-slate-400 hover:bg-red-50 hover:text-[#D9232D] cursor-pointer"
                 >

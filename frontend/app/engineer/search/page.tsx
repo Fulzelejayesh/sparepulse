@@ -18,7 +18,7 @@ import {
 import PortalShell from "@/components/PortalShell";
 import ContactModal from "@/components/ContactModal";
 import { useAuth } from "@/components/AuthContext";
-import { searchCompatibleParts } from "@/lib/api";
+import { searchCompatibleParts, searchParts } from "@/lib/api";
 import { repoCreateProcurementRequest, repoGetNodes } from "@/lib/repository";
 import {
   CATEGORIES,
@@ -48,6 +48,7 @@ function SearchContent() {
   const initialCategory = (params.get("category") as CategoryType) || "Bearing";
   const initialModel = params.get("model") || "6205-2RS1";
   const initialMfg = params.get("mfg") || "SKF";
+  const initialQuery = params.get("q") || "";
   const linkedMachineId = params.get("machineId") || undefined;
   const linkedComponentName = params.get("component") || undefined;
 
@@ -66,13 +67,14 @@ function SearchContent() {
   const [category, setCategory] = useState<CategoryType>(initialCategory);
   const [targetModel, setTargetModel] = useState(initialModel);
   const [targetMfg, setTargetMfg] = useState(initialMfg);
-  const [textQuery, setTextQuery] = useState("");
+  const [textQuery, setTextQuery] = useState(initialQuery);
   const [cluster, setCluster] = useState("");
   const [location, setLocation] = useState("Hingna MIDC");
   const [showMap, setShowMap] = useState(false);
-  const [showDisqualified, setShowDisqualified] = useState(false);
 
   const [nodes, setNodes] = useState<NodeItem[]>([]);
+  const [rawCompatible, setRawCompatible] = useState<CompatibilitySearchItem[]>([]);
+  const [loading, setLoading] = useState(false);
   const [compareIds, setCompareIds] = useState<number[]>([]);
   const [contactItem, setContactItem] = useState<SearchResultItem | null>(null);
   const [orderItem, setOrderItem] = useState<CompatibilitySearchItem | null>(null);
@@ -81,36 +83,85 @@ function SearchContent() {
   const [toast, setToast] = useState("");
 
   useEffect(() => {
-    setNodes(repoGetNodes());
+    if (initialQuery) setTextQuery(initialQuery);
+  }, [initialQuery]);
+
+  useEffect(() => {
+    let active = true;
+    repoGetNodes()
+      .then((list) => {
+        if (active) setNodes(list);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   const coords = CLUSTERS[location] || CLUSTERS["Hingna MIDC"];
 
-  const allEvaluated = useMemo(() => {
-    const list = searchCompatibleParts({
-      category,
-      targetModel: targetModel.trim() || undefined,
-      targetManufacturer: targetMfg.trim() || undefined,
-      targetSpecs: initialSpecs,
-      user_lat: coords.lat,
-      user_lng: coords.lng,
-      cluster: cluster || undefined,
-    });
-    if (!textQuery.trim()) return list;
-    const q = textQuery.toLowerCase();
-    return list.filter(
-      (i) =>
-        i.normalized_name.toLowerCase().includes(q) ||
-        i.model_number.toLowerCase().includes(q) ||
-        i.manufacturer.toLowerCase().includes(q) ||
-        i.raw_name.toLowerCase().includes(q)
-    );
-  }, [category, targetModel, targetMfg, initialSpecs, coords.lat, coords.lng, cluster, textQuery]);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    const trimmed = textQuery.trim();
 
-  const exactMatches = allEvaluated.filter((i) => i.compatibility.status === "exact");
-  const compatibleAlts = allEvaluated.filter((i) => i.compatibility.status === "compatible");
-  const unverified = allEvaluated.filter((i) => i.compatibility.status === "unverified");
-  const disqualified = allEvaluated.filter((i) => i.compatibility.status === "disqualified");
+    if (trimmed) {
+      // Proper keyword search across ALL categories via /api/search
+      searchParts({
+        q: trimmed,
+        cluster: cluster || undefined,
+        user_lat: coords.lat,
+        user_lng: coords.lng,
+      })
+        .then((res) => {
+          if (!active) return;
+          const mapped: CompatibilitySearchItem[] = res.results.map((item) => ({
+            ...item,
+            compatibility: {
+              status: "compatible",
+              score: Math.round(item.match_score),
+              comparisons: [],
+              reasons: [],
+              disqualificationReasons: [],
+              missingCriticalSpecs: [],
+              requiresEngineerVerification: false,
+            },
+          }));
+          setRawCompatible(mapped);
+        })
+        .catch(() => {
+          if (active) setRawCompatible([]);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    } else {
+      searchCompatibleParts({
+        category,
+        targetModel: targetModel.trim() || undefined,
+        targetManufacturer: targetMfg.trim() || undefined,
+        targetSpecs: initialSpecs,
+        user_lat: coords.lat,
+        user_lng: coords.lng,
+        cluster: cluster || undefined,
+      })
+        .then((list) => {
+          if (active) setRawCompatible(list);
+        })
+        .catch(() => {
+          if (active) setRawCompatible([]);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [textQuery, category, targetModel, targetMfg, initialSpecs, coords.lat, coords.lng, cluster]);
+
+  const allEvaluated = rawCompatible;
 
   const compareItems = allEvaluated.filter((i) => compareIds.includes(i.id));
 
@@ -120,10 +171,10 @@ function SearchContent() {
     );
   };
 
-  const handleConfirmOrder = () => {
+  const handleConfirmOrder = async () => {
     if (!orderItem || !user) return;
     if (orderItem.compatibility.requiresEngineerVerification && !verifiedAck) return;
-    repoCreateProcurementRequest({
+    await repoCreateProcurementRequest({
       inventory_item_id: orderItem.id,
       part_name: orderItem.normalized_name,
       model_number: orderItem.model_number,
@@ -421,48 +472,23 @@ function SearchContent() {
           </section>
         )}
 
-        {/* Grouped Results */}
+        {/* Flat Search Results */}
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
-            Exact Matches ({exactMatches.length})
+          <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+            {loading
+              ? "Searching..."
+              : textQuery.trim()
+                ? `Search results for "${textQuery.trim()}" (${allEvaluated.length})`
+                : `Search results (${allEvaluated.length})`}
           </h2>
-          {exactMatches.length === 0 ? (
-            <div className="text-xs text-slate-500 bg-white dark:bg-[#12161F] rounded-2xl p-4">
-              No exact manufacturer &amp; model matches in stock. Check compatible alternatives below.
+          {!loading && allEvaluated.length === 0 ? (
+            <div className="text-xs text-slate-500 bg-white dark:bg-[#12161F] rounded-2xl p-6 text-center">
+              No spare parts matched your search. Try another keyword, model number, or brand.
             </div>
           ) : (
-            exactMatches.map(renderCard)
+            allEvaluated.map(renderCard)
           )}
         </section>
-
-        <section className="space-y-3">
-          <h2 className="text-sm font-semibold text-sky-700 dark:text-sky-400">
-            Compatible Alternatives ({compatibleAlts.length}) — Engineer verification required
-          </h2>
-          {compatibleAlts.map(renderCard)}
-        </section>
-
-        {unverified.length > 0 && (
-          <section className="space-y-3">
-            <h2 className="text-sm font-semibold text-amber-700 dark:text-amber-400">
-              Unverified — Missing Critical Specifications ({unverified.length})
-            </h2>
-            {unverified.map(renderCard)}
-          </section>
-        )}
-
-        {disqualified.length > 0 && (
-          <section className="space-y-3">
-            <button
-              type="button"
-              onClick={() => setShowDisqualified((v) => !v)}
-              className="text-xs font-semibold text-[#D9232D] cursor-pointer"
-            >
-              {showDisqualified ? "Hide" : "Show"} disqualified parts ({disqualified.length})
-            </button>
-            {showDisqualified && disqualified.map(renderCard)}
-          </section>
-        )}
       </div>
 
       <ContactModal item={contactItem} onClose={() => setContactItem(null)} />

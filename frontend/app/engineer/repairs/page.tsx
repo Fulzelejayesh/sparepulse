@@ -38,9 +38,18 @@ function RepairsContent() {
   const [toast, setToast] = useState("");
 
   useEffect(() => {
-    setServices(repoGetRepairServices());
-    setInventory(repoGetInventory());
-    setMachines(repoGetMachines());
+    let active = true;
+    Promise.all([repoGetRepairServices(), repoGetInventory(), repoGetMachines()])
+      .then(([s, inv, m]) => {
+        if (!active) return;
+        setServices(s);
+        setInventory(inv);
+        setMachines(m);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   const part = inventory.find((i) => i.category === category) || null;

@@ -33,29 +33,8 @@ function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): nu
   return 2 * r * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-function computeMatchScore(query: string, item: InventoryItem): number {
-  const q = query.toLowerCase().trim();
-  if (!q) return 100;
-  const qCompact = q.replace(/[^a-z0-9]/g, "");
-  const specText = Object.values(item.specs || {}).join(" ");
-  const haystack = `${item.raw_name} ${item.normalized_name} ${item.model_number} ${item.manufacturer} ${item.category} ${specText}`.toLowerCase();
-  const hayCompact = haystack.replace(/[^a-z0-9]/g, "");
-
-  if (haystack.includes(q) || (qCompact.length >= 3 && hayCompact.includes(qCompact))) {
-    return 96;
-  }
-  const tokens = q.split(/\s+/).filter((t) => t.length >= 2);
-  if (tokens.length === 0) return 0;
-  const hits = tokens.filter((t) => {
-    const tc = t.replace(/[^a-z0-9]/g, "");
-    return haystack.includes(t) || (tc.length >= 2 && hayCompact.includes(tc));
-  }).length;
-  if (hits === 0) return 0;
-  return Math.round((hits / tokens.length) * 90);
-}
-
 export async function fetchNodes(): Promise<{ count: number; nodes: NodeItem[] }> {
-  const nodes = repoGetNodes();
+  const nodes = await repoGetNodes();
   return { count: nodes.length, nodes };
 }
 
@@ -65,47 +44,23 @@ export async function searchParts(params: {
   user_lat: number;
   user_lng: number;
 }): Promise<{ count: number; results: SearchResultItem[] }> {
-  const inv = repoGetInventory();
-  const nodeMap = new Map(repoGetNodes().map((n) => [n.id, n]));
-  const results: SearchResultItem[] = [];
-
-  for (const item of inv) {
-    const node = nodeMap.get(item.node_id);
-    if (!node) continue;
-    if (params.cluster && params.cluster !== "All" && node.cluster !== params.cluster) {
-      continue;
-    }
-    const matchScore = computeMatchScore(params.q, item);
-    if (params.q.trim() && matchScore < 45) continue;
-
-    const distKm = Number(
-      haversineKm(params.user_lat, params.user_lng, node.lat, node.lng).toFixed(2)
-    );
-    const pickupEtaMins = Math.max(5, Math.round((distKm / 30) * 60 + node.avg_response_mins));
-    const proximityScore = Math.max(0, 100 - distKm * 2.5);
-    const combinedScore = Number(
-      (params.q.trim() ? 0.76 * matchScore + 0.24 * proximityScore : proximityScore).toFixed(1)
-    );
-
-    results.push({
-      ...item,
-      lat: node.lat,
-      lng: node.lng,
-      phone: node.phone,
-      avg_response_mins: node.avg_response_mins,
-      verified: node.verified,
-      distance_km: distKm,
-      pickup_eta_mins: pickupEtaMins,
-      match_score: matchScore,
-      combined_score: combinedScore,
-    });
-  }
-
-  results.sort((a, b) => b.combined_score - a.combined_score || a.distance_km - b.distance_km);
-  return { count: results.length, results };
+  const qs = new URLSearchParams({
+    q: params.q,
+    cluster: params.cluster || "All",
+    user_lat: String(params.user_lat),
+    user_lng: String(params.user_lng),
+  });
+  const res = await fetch(`/api/search?${qs.toString()}`, { cache: "no-store" });
+  const data = (await res.json().catch(() => ({}))) as {
+    count: number;
+    results: SearchResultItem[];
+    error?: string;
+  };
+  if (!res.ok) throw new Error(data.error || `Search failed (${res.status})`);
+  return { count: data.count, results: data.results };
 }
 
-export function searchCompatibleParts(params: {
+export async function searchCompatibleParts(params: {
   category: CategoryType;
   targetModel?: string;
   targetManufacturer?: string;
@@ -113,9 +68,12 @@ export function searchCompatibleParts(params: {
   user_lat: number;
   user_lng: number;
   cluster?: string;
-}): CompatibilitySearchItem[] {
-  const inv = repoGetInventory();
-  const nodeMap = new Map(repoGetNodes().map((n) => [n.id, n]));
+}): Promise<CompatibilitySearchItem[]> {
+  const [inv, nodes] = await Promise.all([
+    repoGetInventory({ category: params.category }),
+    repoGetNodes(),
+  ]);
+  const nodeMap = new Map(nodes.map((n) => [n.id, n]));
 
   const items: CompatibilitySearchItem[] = [];
   for (const item of inv) {
@@ -172,7 +130,7 @@ export async function fetchInventory(params: {
   q?: string;
   category?: string;
 }): Promise<{ count: number; items: InventoryItem[] }> {
-  const items = repoGetInventory(params);
+  const items = await repoGetInventory(params);
   return { count: items.length, items };
 }
 
@@ -192,7 +150,7 @@ export async function updateInventoryItem(
 export async function deleteInventoryItem(
   itemId: number
 ): Promise<{ status: string; id: number }> {
-  repoDeleteInventoryItem(itemId);
+  await repoDeleteInventoryItem(itemId);
   return { status: "deleted", id: itemId };
 }
 
@@ -200,43 +158,50 @@ export async function bulkInsertInventory(
   nodeId: number,
   items: InventoryDraftItem[]
 ): Promise<{ status: string; node_id: number; node_name: string; added_count: number }> {
-  const node = repoGetNodes().find((n) => n.id === nodeId);
-  if (!node) throw new Error(`Vendor node ${nodeId} not found`);
-  for (const item of items) {
-    repoCreateInventoryItem({ node_id: nodeId, ...item });
-  }
-  return {
-    status: "ok",
-    node_id: nodeId,
-    node_name: node.name,
-    added_count: items.length,
+  const res = await fetch("/api/inventory/bulk", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ node_id: nodeId, items }),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    status: string;
+    node_id: number;
+    node_name: string;
+    added_count: number;
+    error?: string;
   };
+  if (!res.ok) throw new Error(data.error || `Bulk insert failed (${res.status})`);
+  return data;
 }
 
-export async function analyzePhotoRegister(_file: File): Promise<{
+export async function analyzePhotoRegister(file: File): Promise<{
   mode: string;
   source: string;
+  model?: string;
   items: InventoryDraftItem[];
 }> {
-  void _file;
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("mode", "register");
+  const res = await fetch("/api/ai/extract", {
+    method: "POST",
+    body: formData,
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    mode?: string;
+    source?: string;
+    model?: string;
+    items?: InventoryDraftItem[];
+    error?: string;
+  };
+  if (!res.ok) {
+    throw new Error(data.error || `AI extraction failed (${res.status})`);
+  }
   return {
-    mode: "register",
-    source: "mock_adapter",
-    items: [
-      {
-        raw_name: "SKF 6308 brg - 4 nos",
-        normalized_name: "SKF 6308 Deep Groove Ball Bearing",
-        model_number: "6308-2Z",
-        manufacturer: "SKF",
-        category: "Bearing",
-        quantity: 4,
-        unit_price_inr: 1180,
-        lead_time_hours: 1,
-        condition: "Unused Spare",
-        availability_type: "Emergency Borrow",
-        specs: { bore_mm: 40, od_mm: 90 },
-      },
-    ],
+    mode: data.mode || "register",
+    source: data.source || "gemini",
+    model: data.model,
+    items: data.items || [],
   };
 }
 
@@ -245,7 +210,7 @@ export async function fetchSosRequests(): Promise<{
   open_count: number;
   requests: SosRequestItem[];
 }> {
-  const list = repoGetSosRequests();
+  const list = await repoGetSosRequests();
   return {
     count: list.length,
     open_count: list.filter((s) => s.status === "OPEN").length,

@@ -17,7 +17,15 @@ export default function EngineerSosPage() {
   const [toast, setToast] = useState("");
 
   useEffect(() => {
-    setRequests(repoGetSosRequests());
+    let active = true;
+    repoGetSosRequests()
+      .then((list) => {
+        if (active) setRequests(list);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   return (

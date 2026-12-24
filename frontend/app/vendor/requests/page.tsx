@@ -44,11 +44,21 @@ export default function VendorRepairsAndRequestsPage() {
   const [srvPrice, setSrvPrice] = useState("1500");
   const [srvHours, setSrvHours] = useState("8");
 
-  const reload = () => {
-    setProcurements(repoGetProcurementRequests({ vendor_node_id: vendorNodeId }));
-    setRepairs(repoGetRepairRequests({ vendor_node_id: vendorNodeId }));
-    setServices(repoGetRepairServices(vendorNodeId));
-    setSosList(repoGetSosRequests());
+  const reload = async () => {
+    try {
+      const [proc, rep, srv, sos] = await Promise.all([
+        repoGetProcurementRequests({ vendor_node_id: vendorNodeId }),
+        repoGetRepairRequests({ vendor_node_id: vendorNodeId }),
+        repoGetRepairServices(vendorNodeId),
+        repoGetSosRequests(),
+      ]);
+      setProcurements(proc);
+      setRepairs(rep);
+      setServices(srv);
+      setSosList(sos);
+    } catch {
+      // ignore fetch error when env not yet configured
+    }
   };
 
   useEffect(() => {
@@ -336,10 +346,10 @@ export default function VendorRepairsAndRequestsPage() {
                 {sos.status === "OPEN" ? (
                   <button
                     type="button"
-                    onClick={() => {
-                      const updated = repoClaimSosRequest(sos.id, vendorNodeId);
+                    onClick={async () => {
+                      const updated = await repoClaimSosRequest(sos.id, vendorNodeId);
                       setToast(`Pass ${updated.pass_code} issued.`);
-                      reload();
+                      await reload();
                     }}
                     className="px-4 py-2 rounded-full bg-[#D9232D] text-white text-xs font-semibold cursor-pointer"
                   >

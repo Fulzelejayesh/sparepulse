@@ -16,12 +16,21 @@ export default function EngineerRequestsPage() {
   const [toast, setToast] = useState("");
 
   useEffect(() => {
-    setProcurements(repoGetProcurementRequests());
-    setRepairs(repoGetRepairRequests());
+    let active = true;
+    Promise.all([repoGetProcurementRequests(), repoGetRepairRequests()])
+      .then(([p, r]) => {
+        if (!active) return;
+        setProcurements(p);
+        setRepairs(r);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const logToHistory = (machineId: string, type: "Replacement" | "Repair", summary: string, cost?: number) => {
-    repoAddMaintenanceRecord(machineId, {
+  const logToHistory = async (machineId: string, type: "Replacement" | "Repair", summary: string, cost?: number) => {
+    await repoAddMaintenanceRecord(machineId, {
       type,
       date: new Date().toISOString().slice(0, 10),
       summary,

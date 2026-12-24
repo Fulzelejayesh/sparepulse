@@ -40,10 +40,24 @@ export default function EngineerOverviewPage() {
   const [searchQ, setSearchQ] = useState("");
 
   useEffect(() => {
-    setMachines(repoGetMachines());
-    setInventory(repoGetInventory());
-    setProcurements(repoGetProcurementRequests());
-    setRepairs(repoGetRepairRequests());
+    let active = true;
+    Promise.all([
+      repoGetMachines(),
+      repoGetInventory(),
+      repoGetProcurementRequests(),
+      repoGetRepairRequests(),
+    ])
+      .then(([m, inv, proc, rep]) => {
+        if (!active) return;
+        setMachines(m);
+        setInventory(inv);
+        setProcurements(proc);
+        setRepairs(rep);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   const breakdown = machines.find((m) => m.status === "Breakdown");
@@ -97,7 +111,8 @@ export default function EngineerOverviewPage() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                router.push("/engineer/search");
+                const q = searchQ.trim();
+                router.push(q ? `/engineer/search?q=${encodeURIComponent(q)}` : "/engineer/search");
               }}
               className="flex items-center gap-2 bg-white dark:bg-[#12161F] border border-slate-200/80 dark:border-slate-700 rounded-full p-1.5 pl-4 shadow-xs"
             >
