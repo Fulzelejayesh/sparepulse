@@ -30,7 +30,7 @@ import {
 
 export default function MachineDetailPage() {
   const params = useParams<{ id: string }>();
-  const machineId = params?.id || "";
+  const machineId = params?.id ? decodeURIComponent(params.id) : "";
 
   const [machine, setMachine] = useState<Machine | null>(null);
   const [notFound, setNotFound] = useState(false);

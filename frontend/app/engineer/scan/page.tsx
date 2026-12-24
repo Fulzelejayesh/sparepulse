@@ -21,56 +21,77 @@ function extractMachineId(decoded: string): string {
   }
 
   const parts = cleaned.split("/").filter(Boolean);
-  return (parts[parts.length - 1] || cleaned).toUpperCase();
+  return decodeURIComponent(parts[parts.length - 1] || cleaned).toUpperCase();
 }
 
 export default function ScanMachinePage() {
   const router = useRouter();
-  const [error, setError] = useState("");
-  const startedRef = useRef(false);
+  const [status, setStatus] = useState<string>("");
+  const [error, setError] = useState<string>("");
   const handledRef = useRef(false);
-  const scannerRef = useRef<{ stop: () => Promise<void>; clear: () => void } | null>(null);
 
   useEffect(() => {
-    if (startedRef.current) return;
-    startedRef.current = true;
-
     let active = true;
+    let instance: { stop: () => Promise<void>; clear: () => void; isScanning?: boolean } | null =
+      null;
+
+    const navigateToMachine = (decodedText: string) => {
+      if (handledRef.current) return;
+      const id = extractMachineId(decodedText);
+      const found = repoGetMachineById(id);
+
+      if (!found) {
+        setError(`No machine found for QR "${id}"`);
+        return;
+      }
+
+      handledRef.current = true;
+      setError("");
+      setStatus(`Opening ${found.id}...`);
+
+      const target = `/engineer/machines/${encodeURIComponent(found.id)}`;
+      if (instance) {
+        instance
+          .stop()
+          .then(() => instance?.clear())
+          .catch(() => {})
+          .finally(() => {
+            window.location.assign(target);
+          });
+      } else {
+        window.location.assign(target);
+      }
+    };
+
     (async () => {
       try {
         const { Html5Qrcode } = await import("html5-qrcode");
         if (!active) return;
 
-        const qr = new Html5Qrcode("qr-only-reader");
-        scannerRef.current = qr;
+        const container = document.getElementById("qr-only-reader");
+        if (!container) return;
+        container.innerHTML = "";
 
-        const onScanSuccess = (text: string) => {
-          if (handledRef.current) return;
-          const id = extractMachineId(text);
-          const found = repoGetMachineById(id);
-          if (!found) {
-            setError(`Unrecognized QR: "${id}"`);
-            return;
-          }
-          handledRef.current = true;
-          qr.stop().catch(() => {});
-          router.push(`/engineer/machines/${found.id}`);
-        };
+        const qr = new Html5Qrcode("qr-only-reader");
+        instance = qr;
 
         const config = {
           fps: 10,
           qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
-            const size = Math.min(260, Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.72));
+            const size = Math.min(
+              260,
+              Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.72)
+            );
             return { width: size, height: size };
           },
           aspectRatio: 1,
         };
 
         try {
-          await qr.start({ facingMode: "environment" }, config, onScanSuccess, () => {});
+          await qr.start({ facingMode: "environment" }, config, navigateToMachine, () => {});
         } catch {
-          // Fallback for laptops/devices without rear camera
-          await qr.start({ facingMode: "user" }, config, onScanSuccess, () => {});
+          if (!active) return;
+          await qr.start({ facingMode: "user" }, config, navigateToMachine, () => {});
         }
       } catch {
         if (active) setError("Allow camera access to scan a machine QR.");
@@ -79,15 +100,16 @@ export default function ScanMachinePage() {
 
     return () => {
       active = false;
-      const s = scannerRef.current;
-      scannerRef.current = null;
-      if (s) {
-        s.stop()
-          .then(() => s.clear())
+      const current = instance;
+      instance = null;
+      if (current) {
+        current
+          .stop()
+          .then(() => current.clear())
           .catch(() => {});
       }
     };
-  }, [router]);
+  }, []);
 
   return (
     <PortalShell requiredRole="engineer">
@@ -115,6 +137,12 @@ export default function ScanMachinePage() {
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {status && (
+          <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 text-center">
+            {status}
+          </p>
+        )}
         {error && (
           <p className="text-xs font-medium text-[#D9232D] text-center px-3">
             {error}
