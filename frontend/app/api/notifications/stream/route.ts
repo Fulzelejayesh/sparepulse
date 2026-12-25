@@ -1,10 +1,12 @@
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/server";
+import { getAuthenticatedProfile } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Server-Sent Events (SSE) stream for live SOS, procurement, and repair updates.
- * Clients connect via: new EventSource("/api/notifications/stream?vendor_node_id=2")
+ * Server-Sent Events (SSE) stream for live, redacted updates.
+ * Strictly requires authentication and emits ONLY aggregate counts/statuses
+ * belonging to the caller — NEVER reveals supplier or requester identity.
  */
 export async function GET(req: Request) {
   if (!isSupabaseConfigured()) {
@@ -14,8 +16,14 @@ export async function GET(req: Request) {
     );
   }
 
-  const url = new URL(req.url);
-  const vendorNodeId = url.searchParams.get("vendor_node_id");
+  const profile = await getAuthenticatedProfile();
+  if (!profile) {
+    return new Response(
+      JSON.stringify({ error: "Authentication required." }),
+      { status: 401, headers: { "Content-Type": "application/json" } }
+    );
+  }
+
   const encoder = new TextEncoder();
 
   const stream = new ReadableStream({
@@ -32,44 +40,76 @@ export async function GET(req: Request) {
         if (closed) return;
         try {
           const db = getSupabaseAdmin();
-          let procQ = db
-            .from("procurement_requests")
-            .select("id, status, updated_at")
-            .order("updated_at", { ascending: false })
-            .limit(10);
-          let repQ = db
-            .from("repair_requests")
-            .select("id, status, updated_at")
-            .order("updated_at", { ascending: false })
-            .limit(10);
-          if (vendorNodeId) {
-            procQ = procQ.eq("vendor_node_id", Number(vendorNodeId));
-            repQ = repQ.eq("vendor_node_id", Number(vendorNodeId));
-          }
-          const [sosRes, procRes, repRes] = await Promise.all([
-            db
-              .from("sos_requests")
-              .select("id, status, pass_code, part_query, requester_cluster")
-              .order("id", { ascending: false })
-              .limit(10),
-            procQ,
-            repQ,
-          ]);
-
-          const snapshot = {
-            open_sos_count: (sosRes.data || []).filter((s) => s.status === "OPEN").length,
-            pending_procurement_count: (procRes.data || []).filter((p) => p.status === "Pending").length,
-            pending_repair_count: (repRes.data || []).filter((r) => r.status === "Pending").length,
-            latest_sos: (sosRes.data || [])[0] || null,
+          let snapshot: Record<string, unknown> = {
+            role: profile.role,
             timestamp: new Date().toISOString(),
           };
-          const key = JSON.stringify({
-            o: snapshot.open_sos_count,
-            p: snapshot.pending_procurement_count,
-            r: snapshot.pending_repair_count,
-            s: snapshot.latest_sos?.id,
-            ss: snapshot.latest_sos?.status,
-          });
+
+          if (profile.role === "delivery") {
+            const { data: jobs } = await db
+              .from("delivery_jobs")
+              .select("id, status, leg")
+              .eq("assigned_rider_id", profile.auth_user_id);
+            snapshot = {
+              ...snapshot,
+              active_jobs_count: (jobs || []).filter(
+                (j) => j.status !== "delivered" && j.status !== "cancelled"
+              ).length,
+            };
+          } else if (profile.role === "customer") {
+            const [blindRes, incomingRes] = await Promise.all([
+              db
+                .from("blind_requests")
+                .select("id, status")
+                .eq("requester_profile_id", profile.auth_user_id),
+              db
+                .from("blind_request_matches")
+                .select("id, status")
+                .eq("owner_type", "customer")
+                .eq("owner_profile_id", profile.auth_user_id),
+            ]);
+            snapshot = {
+              ...snapshot,
+              awaiting_confirmation_count: (blindRes.data || []).filter(
+                (r) => r.status === "awaiting_confirmation"
+              ).length,
+              incoming_matches_count: (incomingRes.data || []).filter(
+                (m) => m.status === "pending"
+              ).length,
+            };
+          } else if (profile.role === "vendor" && profile.vendor_node_id) {
+            const [procRes, repRes, matchRes] = await Promise.all([
+              db
+                .from("procurement_requests")
+                .select("id, status")
+                .eq("vendor_node_id", profile.vendor_node_id),
+              db
+                .from("repair_requests")
+                .select("id, status")
+                .eq("vendor_node_id", profile.vendor_node_id),
+              db
+                .from("blind_request_matches")
+                .select("id, status")
+                .eq("owner_type", "vendor")
+                .eq("owner_node_id", profile.vendor_node_id),
+            ]);
+            snapshot = {
+              ...snapshot,
+              pending_procurement_count: (procRes.data || []).filter(
+                (p) => p.status === "Pending"
+              ).length,
+              pending_repair_count: (repRes.data || []).filter(
+                (r) => r.status === "Pending"
+              ).length,
+              incoming_matches_count: (matchRes.data || []).filter(
+                (m) => m.status === "pending"
+              ).length,
+            };
+          }
+
+          const { timestamp: _ts, ...keyObj } = snapshot;
+          void _ts;
+          const key = JSON.stringify(keyObj);
           if (key !== lastKey) {
             lastKey = key;
             send("update", snapshot);

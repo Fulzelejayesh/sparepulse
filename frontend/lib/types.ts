@@ -1,4 +1,4 @@
-export type UserRole = "engineer" | "vendor";
+export type UserRole = "customer" | "vendor" | "delivery";
 
 export interface User {
   id: string;
@@ -93,7 +93,10 @@ export interface NodeItem {
 
 export interface InventoryItem {
   id: number;
-  node_id: number;
+  node_id: number | null;
+  owner_type?: "vendor" | "customer";
+  owner_profile_id?: string | null;
+  require_anonymous?: boolean;
   raw_name: string;
   normalized_name: string;
   model_number: string;
@@ -126,7 +129,114 @@ export interface InventoryDraftItem {
   condition: ConditionType;
   availability_type: AvailabilityType;
   expected_lifespan_hours?: number;
+  require_anonymous?: boolean;
+  pickup_address?: string;
+  pickup_phone?: string;
   specs?: PartSpecs;
+}
+
+// ---------- Blind Requests & Anonymous Delivery ----------
+export type BlindRequestStatus =
+  | "awaiting_supplier"
+  | "awaiting_confirmation"
+  | "no_match"
+  | "confirmed"
+  | "in_delivery"
+  | "completed"
+  | "cancelled";
+
+export type DeliveryLeg = "direct" | "leg1" | "leg2";
+
+export type DeliveryJobStatus =
+  | "assigned"
+  | "accepted"
+  | "picked_up"
+  | "at_hub"
+  | "delivered"
+  | "cancelled";
+
+export interface BlindRequestDto {
+  id: string;
+  package_code: string;
+  machine_id: string;
+  category: CategoryType;
+  part_query: string;
+  target_model: string;
+  target_manufacturer: string;
+  target_specs: PartSpecs;
+  quantity: number;
+  urgency: "Line Stopped - Critical" | "High" | "Standard";
+  requested_anonymous: boolean;
+  effective_anonymous: boolean;
+  forced_anonymous_by_supplier: boolean;
+  requester_confirmed: boolean;
+  status: BlindRequestStatus;
+  eta_band: string | null;
+  unit_price_inr: number | null;
+  total_price_inr: number | null;
+  supplier?: {
+    // ONLY populated when effective_anonymous === false
+    name: string;
+    cluster: string;
+  };
+  delivery_code?: string;
+  hub_name?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface IncomingMatchDto {
+  match_id: string;
+  request_id: string;
+  package_code: string;
+  category: CategoryType;
+  part_query: string;
+  target_model: string;
+  quantity: number;
+  urgency: string;
+  requested_anonymous: boolean;
+  supplier_requires_anonymous: boolean;
+  compatibility_status: "exact" | "compatible" | "unverified";
+  compatibility_score: number;
+  unit_price_inr: number;
+  status: "pending" | "accepted" | "declined" | "superseded";
+  inventory_item_name: string;
+  branding_warning: boolean;
+  pickup_handover_code?: string;
+  created_at: string;
+}
+
+export interface DeliveryHub {
+  id: string;
+  name: string;
+  cluster: string;
+  address: string;
+  phone: string;
+  operating_hours: string;
+}
+
+export interface DeliveryJobDto {
+  id: string;
+  package_code: string;
+  leg: DeliveryLeg;
+  is_anonymous: boolean;
+  status: DeliveryJobStatus;
+  qr_token: string;
+  pickup_label: string;
+  dropoff_label: string;
+  // Populated ONLY for assigned leg1/direct rider (decrypted server-side)
+  pickup_address?: string;
+  pickup_phone?: string;
+  // Populated ONLY for leg2/direct rider (NEVER on leg1)
+  dropoff_address?: string;
+  dropoff_phone?: string;
+  hub?: {
+    name: string;
+    cluster: string;
+    address: string;
+  };
+  created_at: string;
+  updated_at: string;
 }
 
 export interface SearchResultItem extends InventoryItem {
@@ -183,7 +293,7 @@ export interface CompatibilityResult {
   reasons: string[];
   disqualificationReasons: string[];
   missingCriticalSpecs: string[];
-  requiresEngineerVerification: boolean;
+  requiresCustomerVerification: boolean;
 }
 
 export interface CompatibilitySearchItem extends SearchResultItem {
@@ -343,7 +453,7 @@ export interface ProcurementRequest {
   machine_name?: string;
   component_name?: string;
   is_alternative: boolean;
-  engineer_verified: boolean;
+  customer_verified: boolean;
   quantity: number;
   unit_price_inr: number;
   total_price_inr: number;
@@ -440,7 +550,7 @@ export interface DecisionEvaluation {
   confidence: "High" | "Medium" | "Low";
   reasons: string[];
   assumptions: string[];
-  requiresEngineerConfirmation: true;
+  requiresCustomerConfirmation: true;
 }
 
 export function nodeTypeBadgeClass(nodeType: string): string {

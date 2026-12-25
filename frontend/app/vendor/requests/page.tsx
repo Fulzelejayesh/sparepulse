@@ -1,18 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus, Trash2, Wrench } from "lucide-react";
+import { AlertTriangle, Plus, Trash2, Truck, Wrench } from "lucide-react";
 import PortalShell from "@/components/PortalShell";
 import PassModal from "@/components/PassModal";
 import { useAuth } from "@/components/AuthContext";
 import {
+  repoAssignMatchToRider,
   repoClaimSosRequest,
   repoCreateRepairService,
   repoDeleteRepairService,
+  repoGetDeliveryRiders,
+  repoGetIncomingMatches,
   repoGetProcurementRequests,
   repoGetRepairRequests,
   repoGetRepairServices,
   repoGetSosRequests,
+  repoRespondToMatch,
   repoUpdateProcurementStatus,
   repoUpdateRepairRequestStatus,
 } from "@/lib/repository";
@@ -20,6 +24,7 @@ import {
   CATEGORIES,
   formatInr,
   type CategoryType,
+  type IncomingMatchDto,
   type ProcurementRequest,
   type RepairRequest,
   type RepairService,
@@ -30,11 +35,15 @@ export default function VendorRepairsAndRequestsPage() {
   const { user } = useAuth();
   const vendorNodeId = user?.vendor_node_id || 2;
 
-  const [tab, setTab] = useState<"requests" | "repairs" | "sos">("requests");
+  const [tab, setTab] = useState<"requests" | "blind" | "repairs" | "sos">("requests");
   const [procurements, setProcurements] = useState<ProcurementRequest[]>([]);
   const [repairs, setRepairs] = useState<RepairRequest[]>([]);
   const [services, setServices] = useState<RepairService[]>([]);
   const [sosList, setSosList] = useState<SosRequestItem[]>([]);
+  const [blindMatches, setBlindMatches] = useState<IncomingMatchDto[]>([]);
+  const [riders, setRiders] = useState<Array<{ id: string; name: string; cluster: string }>>([]);
+  const [selectedRiders, setSelectedRiders] = useState<Record<string, string>>({});
+  const [pickupCodes, setPickupCodes] = useState<Record<string, string>>({});
   const [activePass, setActivePass] = useState<SosRequestItem | null>(null);
   const [toast, setToast] = useState("");
 
@@ -46,16 +55,20 @@ export default function VendorRepairsAndRequestsPage() {
 
   const reload = async () => {
     try {
-      const [proc, rep, srv, sos] = await Promise.all([
+      const [proc, rep, srv, sos, bm, rd] = await Promise.all([
         repoGetProcurementRequests({ vendor_node_id: vendorNodeId }),
         repoGetRepairRequests({ vendor_node_id: vendorNodeId }),
         repoGetRepairServices(vendorNodeId),
         repoGetSosRequests(),
+        repoGetIncomingMatches().catch(() => []),
+        repoGetDeliveryRiders().catch(() => []),
       ]);
       setProcurements(proc);
       setRepairs(rep);
       setServices(srv);
       setSosList(sos);
+      setBlindMatches(bm);
+      setRiders(rd);
     } catch {
       // ignore fetch error when env not yet configured
     }
@@ -104,13 +117,14 @@ export default function VendorRepairsAndRequestsPage() {
         <div className="inline-flex gap-1 p-1.5 rounded-full bg-white dark:bg-[#12161F] border border-slate-200/80 dark:border-slate-800">
           {[
             { id: "requests", label: `Requests (${procurements.length + repairs.length})` },
+            { id: "blind", label: `Blind Alerts (${blindMatches.filter((m) => m.status === "pending").length})` },
             { id: "repairs", label: `My Services (${services.length})` },
             { id: "sos", label: `SOS (${sosList.filter((s) => s.status === "OPEN").length})` },
           ].map((t) => (
             <button
               key={t.id}
               type="button"
-              onClick={() => setTab(t.id as "requests" | "repairs" | "sos")}
+              onClick={() => setTab(t.id as "requests" | "blind" | "repairs" | "sos")}
               className={`px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${
                 tab === t.id
                   ? "bg-[#12161F] dark:bg-white text-white dark:text-[#12161F]"
@@ -143,9 +157,9 @@ export default function VendorRepairsAndRequestsPage() {
                     <>
                       <button
                         type="button"
-                        onClick={() => {
-                          repoUpdateProcurementStatus(p.id, "Confirmed");
-                          reload();
+                        onClick={async () => {
+                          await repoUpdateProcurementStatus(p.id, "Confirmed");
+                          await reload();
                         }}
                         className="px-4 py-1.5 rounded-full bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
                       >
@@ -153,9 +167,9 @@ export default function VendorRepairsAndRequestsPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          repoUpdateProcurementStatus(p.id, "Cancelled");
-                          reload();
+                        onClick={async () => {
+                          await repoUpdateProcurementStatus(p.id, "Cancelled");
+                          await reload();
                         }}
                         className="px-4 py-1.5 rounded-full bg-red-50 text-[#D9232D] text-xs font-semibold cursor-pointer"
                       >
@@ -166,11 +180,11 @@ export default function VendorRepairsAndRequestsPage() {
                   {p.status === "Confirmed" && (
                     <button
                       type="button"
-                      onClick={() => {
-                        repoUpdateProcurementStatus(p.id, "Dispatched");
-                        reload();
+                      onClick={async () => {
+                        await repoUpdateProcurementStatus(p.id, "Dispatched");
+                        await reload();
                       }}
-                      className="px-4 py-1.5 rounded-full bg-[#12161F] text-white text-xs font-semibold cursor-pointer"
+                      className="px-4 py-1.5 rounded-full bg-[#12161F] dark:bg-white text-white dark:text-[#12161F] text-xs font-semibold cursor-pointer"
                     >
                       Dispatch
                     </button>
@@ -178,9 +192,9 @@ export default function VendorRepairsAndRequestsPage() {
                   {p.status === "Dispatched" && (
                     <button
                       type="button"
-                      onClick={() => {
-                        repoUpdateProcurementStatus(p.id, "Delivered");
-                        reload();
+                      onClick={async () => {
+                        await repoUpdateProcurementStatus(p.id, "Delivered");
+                        await reload();
                       }}
                       className="px-4 py-1.5 rounded-full bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
                     >
@@ -209,9 +223,9 @@ export default function VendorRepairsAndRequestsPage() {
                     <>
                       <button
                         type="button"
-                        onClick={() => {
-                          repoUpdateRepairRequestStatus(r.id, "Accepted");
-                          reload();
+                        onClick={async () => {
+                          await repoUpdateRepairRequestStatus(r.id, "Accepted");
+                          await reload();
                         }}
                         className="px-4 py-1.5 rounded-full bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
                       >
@@ -219,9 +233,9 @@ export default function VendorRepairsAndRequestsPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          repoUpdateRepairRequestStatus(r.id, "Rejected");
-                          reload();
+                        onClick={async () => {
+                          await repoUpdateRepairRequestStatus(r.id, "Rejected");
+                          await reload();
                         }}
                         className="px-4 py-1.5 rounded-full bg-red-50 text-[#D9232D] text-xs font-semibold cursor-pointer"
                       >
@@ -232,14 +246,14 @@ export default function VendorRepairsAndRequestsPage() {
                   {(r.status === "Accepted" || r.status === "In Progress") && (
                     <button
                       type="button"
-                      onClick={() => {
-                        repoUpdateRepairRequestStatus(
+                      onClick={async () => {
+                        await repoUpdateRepairRequestStatus(
                           r.id,
                           r.status === "Accepted" ? "In Progress" : "Completed"
                         );
-                        reload();
+                        await reload();
                       }}
-                      className="px-4 py-1.5 rounded-full bg-[#12161F] text-white text-xs font-semibold cursor-pointer"
+                      className="px-4 py-1.5 rounded-full bg-[#12161F] dark:bg-white text-white dark:text-[#12161F] text-xs font-semibold cursor-pointer"
                     >
                       {r.status === "Accepted" ? "Start" : "Complete"}
                     </button>
@@ -327,6 +341,122 @@ export default function VendorRepairsAndRequestsPage() {
                 <Plus className="w-3.5 h-3.5" /> Add
               </button>
             </form>
+          </div>
+        )}
+
+        {tab === "blind" && (
+          <div className="space-y-3">
+            {blindMatches.length === 0 ? (
+              <div className="bg-white dark:bg-[#12161F] rounded-3xl p-8 text-center text-sm text-slate-500">
+                No blind match alerts yet.
+              </div>
+            ) : (
+              blindMatches.map((m) => (
+                <div
+                  key={m.match_id}
+                  className="bg-white dark:bg-[#12161F] rounded-3xl border border-slate-200/80 dark:border-slate-800 p-5 space-y-3"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="text-xs font-mono text-slate-500">
+                        {m.package_code} &bull; {m.status.toUpperCase()} &bull; {m.compatibility_status} ({m.compatibility_score}%)
+                      </div>
+                      <div className="text-base font-semibold">
+                        Requested part: {m.part_query || m.inventory_item_name}
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        Your listing: {m.inventory_item_name} &bull; Qty {m.quantity} &bull; {m.urgency} &bull; {formatInr(m.unit_price_inr)}/unit
+                      </div>
+                      <div className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
+                        Requester identity: Anonymous (hidden)
+                      </div>
+                    </div>
+                    {m.status === "pending" && (
+                      <div className="flex gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const res = await repoRespondToMatch(m.match_id, "accept", true);
+                            setToast(res.notice || "Accepted anonymously. Assign a rider below.");
+                            await reload();
+                          }}
+                          className="px-4 py-1.5 rounded-full bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
+                        >
+                          Accept
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await repoRespondToMatch(m.match_id, "decline");
+                            setToast("Declined privately.");
+                            await reload();
+                          }}
+                          className="px-4 py-1.5 rounded-full bg-red-50 dark:bg-red-950/50 text-[#D9232D] text-xs font-semibold cursor-pointer"
+                        >
+                          Decline
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  {m.status === "accepted" && (
+                    <div className="rounded-2xl bg-[#F4F6F9] dark:bg-[#1C222D] p-3 flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium">
+                        <Truck className="w-4 h-4 text-[#D9232D]" />
+                        Assign to delivery partner:
+                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select
+                          value={selectedRiders[m.match_id] || riders[0]?.id || ""}
+                          onChange={(e) =>
+                            setSelectedRiders((prev) => ({
+                              ...prev,
+                              [m.match_id]: e.target.value,
+                            }))
+                          }
+                          className="px-3 py-1.5 text-xs bg-white dark:bg-[#12161F] dark:text-white rounded-full border border-slate-200 dark:border-slate-700"
+                        >
+                          {riders.map((r) => (
+                            <option key={r.id} value={r.id}>
+                              {r.name} ({r.cluster})
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const rid = selectedRiders[m.match_id] || riders[0]?.id;
+                            if (!rid) return;
+                            const res = await repoAssignMatchToRider(m.match_id, rid);
+                            if (res.pickup_handover_code) {
+                              setPickupCodes((prev) => ({
+                                ...prev,
+                                [m.match_id]: res.pickup_handover_code!,
+                              }));
+                            }
+                            setToast(`Assigned ${res.package_code} to ${res.rider_name || "rider"}.`);
+                            await reload();
+                          }}
+                          className="px-4 py-1.5 rounded-full bg-[#12161F] dark:bg-white text-white dark:text-[#12161F] text-xs font-semibold cursor-pointer"
+                        >
+                          Assign to rider
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  {pickupCodes[m.match_id] && (
+                    <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 px-3 py-2 text-xs font-mono text-emerald-900 dark:text-emerald-200">
+                      One-time pickup code for rider: <strong>{pickupCodes[m.match_id]}</strong>
+                    </div>
+                  )}
+                  {m.branding_warning && (
+                    <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 px-3 py-2 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2">
+                      <AlertTriangle className="w-4 h-4 shrink-0" />
+                      Remove all company branding and invoices from the outside of the package.
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
           </div>
         )}
 

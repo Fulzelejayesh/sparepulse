@@ -116,6 +116,7 @@ export default function SpareMap({
 
     const matchesByNode = new Map<number, SearchResultItem[]>();
     for (const item of results) {
+      if (item.node_id === null) continue;
       const list = matchesByNode.get(item.node_id) || [];
       list.push(item);
       matchesByNode.set(item.node_id, list);
@@ -202,6 +203,7 @@ export default function SpareMap({
     const match = results.find((r) => r.id === activeResultId);
     if (!match) return;
     map.flyTo([match.lat, match.lng], 15, { duration: 0.45 });
+    if (match.node_id === null) return;
     const marker = markersByNodeIdRef.current.get(match.node_id);
     if (marker) {
       setTimeout(() => marker.openPopup(), 240);

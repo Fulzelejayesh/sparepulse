@@ -21,6 +21,7 @@
  *   (or override target: $env:BASE_URL="http://localhost:3000"; npx tsx scripts/test-backend.ts)
  */
 
+export {};
 const BASE = (process.env.BASE_URL || "http://localhost:3000").replace(/\/+$/, "");
 
 let passed = 0;
@@ -33,10 +34,10 @@ async function check(
   try {
     const note = await fn();
     passed += 1;
-    console.log(`  PASS  ${name}${note ? ` — ${note}` : ""}`);
+    console.log(`  PASS  ${name}${note ? ` â€” ${note}` : ""}`);
   } catch (err) {
     failed += 1;
-    console.log(`  FAIL  ${name} — ${err instanceof Error ? err.message : String(err)}`);
+    console.log(`  FAIL  ${name} â€” ${err instanceof Error ? err.message : String(err)}`);
   }
 }
 
@@ -71,11 +72,11 @@ async function main() {
 
   // 2. Auth login -> session -> logout
   let cookieHeader = "";
-  await check("POST /api/auth/login (engineer demo)", async () => {
+  await check("POST /api/auth/login (customer demo)", async () => {
     const { status, data, headers } = await reqJson("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({
-        email: "engineer@sparepulse.demo",
+        email: "customer@sparepulse.demo",
         password: "demo123",
       }),
     });
@@ -140,7 +141,7 @@ async function main() {
   });
 
   await check("PATCH /api/inventory/[id]", async () => {
-    assert(createdInvId !== null, "Skipped — create failed");
+    assert(createdInvId !== null, "Skipped â€” create failed");
     const { status, data } = await reqJson(`/api/inventory/${createdInvId}`, {
       method: "PATCH",
       body: JSON.stringify({ quantity: 7 }),
@@ -153,7 +154,7 @@ async function main() {
   });
 
   await check("DELETE /api/inventory/[id]", async () => {
-    assert(createdInvId !== null, "Skipped — create failed");
+    assert(createdInvId !== null, "Skipped â€” create failed");
     const { status } = await reqJson(`/api/inventory/${createdInvId}`, { method: "DELETE" });
     assert(status === 200, `HTTP ${status}`);
   });
@@ -168,7 +169,7 @@ async function main() {
   });
 
   await check("Machine component CRUD (POST/PATCH/DELETE)", async () => {
-    assert(machineId, "Skipped — no machine");
+    assert(machineId, "Skipped â€” no machine");
     const created = await reqJson(`/api/machines/${encodeURIComponent(machineId)}/components`, {
       method: "POST",
       body: JSON.stringify({
@@ -202,7 +203,7 @@ async function main() {
   });
 
   await check("Machine document metadata CRUD (POST/DELETE)", async () => {
-    assert(machineId, "Skipped — no machine");
+    assert(machineId, "Skipped â€” no machine");
     const created = await reqJson(`/api/machines/${encodeURIComponent(machineId)}/documents`, {
       method: "POST",
       body: JSON.stringify({

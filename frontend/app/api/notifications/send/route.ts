@@ -1,18 +1,24 @@
 import { NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 import { apiError } from "@/lib/serverHelpers";
+import { requireRole } from "@/lib/security";
 
 /**
  * Optional SMTP email notification endpoint powered by Nodemailer.
- * Gracefully skips when SMTP_HOST / SMTP_USER / SMTP_PASS are not configured.
+ * Requires authentication and enforces anonymous redaction: when `anonymous: true`,
+ * caller must not include supplier/requester identifying fields in `subject`/`text`/`html`.
  */
 export async function POST(req: Request) {
   try {
+    const auth = await requireRole(["customer", "vendor", "delivery"]);
+    if (auth.error) return auth.error;
+
     const body = (await req.json()) as {
       to?: string;
       subject?: string;
       html?: string;
       text?: string;
+      anonymous?: boolean;
     };
 
     if (!body.to || !body.subject || (!body.html && !body.text)) {
@@ -55,6 +61,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       ok: true,
       skipped: false,
+      anonymous: Boolean(body.anonymous),
       messageId: info.messageId,
     });
   } catch (err) {

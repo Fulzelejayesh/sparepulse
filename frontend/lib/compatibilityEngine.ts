@@ -113,7 +113,7 @@ export function evaluateCompatibility(params: {
         `Category mismatch: required ${category}, candidate is ${candidateCategory}.`,
       ],
       missingCriticalSpecs: [],
-      requiresEngineerVerification: true,
+      requiresCustomerVerification: true,
     };
   }
 
@@ -202,7 +202,7 @@ export function evaluateCompatibility(params: {
           requiredValue: reqVal,
           candidateValue: candVal,
           outcome: "tolerance",
-          note: `Within acceptable tolerance (Δ ${Number(diff.toFixed(2))}${spec.unit || ""})`,
+          note: `Within acceptable tolerance (Î” ${Number(diff.toFixed(2))}${spec.unit || ""})`,
         });
         reasons.push(`${spec.label} is within tolerance (${candVal}${spec.unit || ""} vs ${reqVal}${spec.unit || ""}).`);
         continue;
@@ -277,7 +277,7 @@ export function evaluateCompatibility(params: {
       reasons,
       disqualificationReasons,
       missingCriticalSpecs,
-      requiresEngineerVerification: true,
+      requiresCustomerVerification: true,
     };
   }
 
@@ -292,7 +292,7 @@ export function evaluateCompatibility(params: {
       reasons,
       disqualificationReasons: [],
       missingCriticalSpecs,
-      requiresEngineerVerification: true,
+      requiresCustomerVerification: true,
     };
   }
 
@@ -305,7 +305,7 @@ export function evaluateCompatibility(params: {
       reasons,
       disqualificationReasons: [],
       missingCriticalSpecs: [],
-      requiresEngineerVerification: false,
+      requiresCustomerVerification: false,
     };
   }
 
@@ -320,7 +320,7 @@ export function evaluateCompatibility(params: {
       reasons,
       disqualificationReasons: [],
       missingCriticalSpecs: [],
-      requiresEngineerVerification: true,
+      requiresCustomerVerification: true,
     };
   }
 
@@ -335,7 +335,7 @@ export function evaluateCompatibility(params: {
       reasons,
       disqualificationReasons: [],
       missingCriticalSpecs: [],
-      requiresEngineerVerification: true,
+      requiresCustomerVerification: true,
     };
   }
 
@@ -344,11 +344,11 @@ export function evaluateCompatibility(params: {
     score,
     comparisons,
     reasons: [
-      `Low specification overlap (${score}%). Engineer verification required before procurement.`,
+      `Low specification overlap (${score}%). Customer verification required before procurement.`,
       ...reasons,
     ],
     disqualificationReasons: [],
     missingCriticalSpecs,
-    requiresEngineerVerification: true,
+    requiresCustomerVerification: true,
   };
 }

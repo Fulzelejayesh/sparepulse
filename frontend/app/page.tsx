@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Clock, Cpu, Package, QrCode, Search, ShieldCheck, Warehouse, Wrench, Zap } from "lucide-react";
+import { ArrowRight, Clock, Cpu, Package, QrCode, Search, ShieldCheck, Truck, Warehouse, Wrench, Zap } from "lucide-react";
 
 export default function HomePage() {
   return (
@@ -67,14 +67,14 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Two Portal Sign-in Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        {/* Three Portal Sign-in Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           <div className="bg-white dark:bg-[#12161F] rounded-3xl border border-slate-200/80 dark:border-slate-800 p-6 sm:p-8 flex flex-col justify-between gap-6">
             <div className="space-y-3">
               <div className="w-12 h-12 rounded-2xl bg-red-50 dark:bg-red-950/50 text-[#D9232D] flex items-center justify-center">
                 <Wrench className="w-6 h-6" />
               </div>
-              <h2 className="text-2xl font-semibold tracking-tight">Factory Engineer Portal</h2>
+              <h2 className="text-2xl font-semibold tracking-tight">Factory Customer Portal</h2>
               <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
                 Manage machine digital passports, scan QR codes, run rule-based compatibility checks, compare repair vs replacement costs, and initiate procurement or SOS requests.
               </p>
@@ -96,10 +96,10 @@ export default function HomePage() {
             </div>
 
             <Link
-              href="/login?role=engineer"
+              href="/login?role=customer"
               className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-full bg-[#D9232D] hover:bg-[#B91C1C] text-white text-sm font-semibold shadow-sm transition-colors"
             >
-              <span>Sign in as Engineer</span>
+              <span>Sign in as Customer</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
@@ -134,12 +134,43 @@ export default function HomePage() {
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
+
+          <div className="bg-white dark:bg-[#12161F] rounded-3xl border border-slate-200/80 dark:border-slate-800 p-6 sm:p-8 flex flex-col justify-between gap-6">
+            <div className="space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
+                <Truck className="w-6 h-6" />
+              </div>
+              <h2 className="text-2xl font-semibold tracking-tight">Neutral Delivery Portal</h2>
+              <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                Handle direct and anonymous two-leg neutral-hub deliveries with opaque package codes, signed QR verification, and one-time handover codes.
+              </p>
+              <div className="flex flex-wrap gap-2 pt-1">
+                {["Leg 1 & Leg 2 Split", "Opaque QR", "One-Time Code"].map((label) => (
+                  <span
+                    key={label}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F4F6F9] dark:bg-[#1C222D] text-xs font-medium text-slate-600 dark:text-slate-300"
+                  >
+                    <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                    {label}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <Link
+              href="/login?role=delivery"
+              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition-colors"
+            >
+              <span>Sign in as Delivery</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
         </div>
       </main>
 
       <footer className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pb-6 pt-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-xs text-slate-400">
         <span>SparePulse Nagpur &bull; Hingna MIDC &bull; MIHAN &bull; Butibori MIDC</span>
-        <span className="font-mono text-[11px]">Demo environment &bull; Mock auth &amp; localStorage repository</span>
+        <span className="font-mono text-[11px]">Next.js + Supabase Postgres &amp; Auth &bull; Anonymous two-leg delivery</span>
       </footer>
     </div>
   );

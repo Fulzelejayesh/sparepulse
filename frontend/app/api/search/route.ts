@@ -1,57 +1,73 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { apiError, computeMatchScore, haversineKm } from "@/lib/serverHelpers";
-import type { InventoryItem, NodeItem, SearchResultItem } from "@/lib/types";
+import { apiError, computeMatchScore } from "@/lib/serverHelpers";
+import { computeEtaBand } from "@/lib/security";
+import type { InventoryItem } from "@/lib/types";
 
+/**
+ * Hardened public/catalog keyword search:
+ * - Strictly excludes ALL customer-owned private stock (owner_type = 'customer').
+ * - Redacts supplier name, node_id, phone, exact coordinates, exact distance,
+ *   exact stock count, and exact ETA — returning only allow-listed catalog fields
+ *   plus a coarse ETA band.
+ */
 export async function GET(req: Request) {
   try {
     const url = new URL(req.url);
     const q = url.searchParams.get("q") || "";
     const cluster = url.searchParams.get("cluster") || "All";
-    const userLat = Number(url.searchParams.get("user_lat") ?? 21.125);
-    const userLng = Number(url.searchParams.get("user_lng") ?? 78.99);
+    const category = url.searchParams.get("category") || "All";
 
     const db = getSupabaseAdmin();
-    const [{ data: inv, error: iErr }, { data: nodes, error: nErr }] = await Promise.all([
-      db.from("inventory_items").select("*"),
-      db.from("nodes").select("*"),
-    ]);
-    if (iErr) throw iErr;
-    if (nErr) throw nErr;
+    let query = db
+      .from("inventory_items")
+      .select(
+        "id, raw_name, normalized_name, model_number, manufacturer, category, description, unit_price_inr, lead_time_hours, condition, availability_type, specs, cluster, require_anonymous, owner_type"
+      )
+      .eq("owner_type", "vendor")
+      .gt("quantity", 0);
 
-    const nodeMap = new Map<number, NodeItem>((nodes || []).map((n) => [n.id, n]));
-    const results: SearchResultItem[] = [];
+    if (cluster && cluster !== "All") {
+      query = query.eq("cluster", cluster);
+    }
+    if (category && category !== "All") {
+      query = query.eq("category", category);
+    }
 
-    for (const item of (inv || []) as InventoryItem[]) {
-      const node = nodeMap.get(item.node_id);
-      if (!node) continue;
-      if (cluster && cluster !== "All" && node.cluster !== cluster) continue;
+    const { data: inv, error } = await query;
+    if (error) throw error;
 
-      const matchScore = computeMatchScore(q, item);
+    const results = [];
+    for (const item of (inv || []) as Partial<InventoryItem>[]) {
+      const matchScore = computeMatchScore(q, item as InventoryItem);
       if (q.trim() && matchScore < 45) continue;
 
-      const distKm = Number(haversineKm(userLat, userLng, node.lat, node.lng).toFixed(2));
-      const pickupEtaMins = Math.max(5, Math.round((distKm / 30) * 60 + node.avg_response_mins));
-      const proximityScore = Math.max(0, 100 - distKm * 2.5);
-      const combinedScore = Number(
-        (q.trim() ? 0.76 * matchScore + 0.24 * proximityScore : proximityScore).toFixed(1)
-      );
-
       results.push({
-        ...item,
-        lat: node.lat,
-        lng: node.lng,
-        phone: node.phone,
-        avg_response_mins: node.avg_response_mins,
-        verified: node.verified,
-        distance_km: distKm,
-        pickup_eta_mins: pickupEtaMins,
+        id: item.id,
+        raw_name: item.raw_name,
+        normalized_name: item.normalized_name,
+        model_number: item.model_number,
+        manufacturer: item.manufacturer,
+        category: item.category,
+        description: item.description,
+        unit_price_inr: Number(item.unit_price_inr || 0),
+        condition: item.condition,
+        availability_type: item.availability_type,
+        specs: item.specs || {},
+        cluster: item.cluster || "Nagpur MIDC",
+        requires_anonymous: Boolean(item.require_anonymous),
+        eta_band: computeEtaBand(Number(item.lead_time_hours || 2)),
         match_score: matchScore,
-        combined_score: combinedScore,
+        combined_score: matchScore,
+        // Explicitly redacted — never reveal identity, exact stock, or exact distance:
+        node_id: null,
+        node_name: "Verified Local Supplier",
+        node_type: "Hidden for anonymity",
+        verified: true,
       });
     }
 
-    results.sort((a, b) => b.combined_score - a.combined_score || a.distance_km - b.distance_km);
+    results.sort((a, b) => b.combined_score - a.combined_score);
     return NextResponse.json({ count: results.length, results });
   } catch (err) {
     return apiError(err);

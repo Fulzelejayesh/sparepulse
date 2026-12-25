@@ -18,7 +18,7 @@ export function evaluateRepairVsReplace(params: {
   const repairTotalCost = Math.round(repairDirectMid + repairDowntimeCost);
 
   const assumptions: string[] = [
-    `Downtime loss assumed at ₹${hourlyLoss.toLocaleString("en-IN")}/hour (engineer input).`,
+    `Downtime loss assumed at ₹${hourlyLoss.toLocaleString("en-IN")}/hour (customer input).`,
     "Midpoint of vendor cost range used when exact quote is not yet confirmed.",
   ];
   if (!replaceOption.isConfirmedQuote) {
@@ -49,7 +49,7 @@ export function evaluateRepairVsReplace(params: {
       confidence: "High",
       reasons,
       assumptions,
-      requiresEngineerConfirmation: true,
+      requiresCustomerConfirmation: true,
     };
   }
 
@@ -76,7 +76,7 @@ export function evaluateRepairVsReplace(params: {
         confidence: "Medium",
         reasons,
         assumptions,
-        requiresEngineerConfirmation: true,
+        requiresCustomerConfirmation: true,
       };
     }
     return {
@@ -89,7 +89,7 @@ export function evaluateRepairVsReplace(params: {
       confidence: "Low",
       reasons: [...reasons, "Review warranty, lifespan, and urgency before deciding."],
       assumptions,
-      requiresEngineerConfirmation: true,
+      requiresCustomerConfirmation: true,
     };
   }
 
@@ -119,7 +119,7 @@ export function evaluateRepairVsReplace(params: {
       confidence: diffPct >= 25 ? "High" : "Medium",
       reasons,
       assumptions,
-      requiresEngineerConfirmation: true,
+      requiresCustomerConfirmation: true,
     };
   }
 
@@ -141,6 +141,6 @@ export function evaluateRepairVsReplace(params: {
     confidence: diffPct >= 25 ? "High" : "Medium",
     reasons,
     assumptions,
-    requiresEngineerConfirmation: true,
+    requiresCustomerConfirmation: true,
   };
 }

@@ -19,7 +19,7 @@ test("compatibility: exact manufacturer and model match", () => {
     candidateSpecs: { bore_mm: 25, od_mm: 52, width_mm: 15, load_kn: 14.8, rpm: 14000 },
   });
   assert.equal(res.status, "exact");
-  assert.equal(res.requiresEngineerVerification, false);
+  assert.equal(res.requiresCustomerVerification, false);
   assert.ok(res.score >= 95);
 });
 
@@ -35,7 +35,7 @@ test("compatibility: cross-manufacturer equivalent returns compatible and requir
     candidateSpecs: { bore_mm: 25, od_mm: 52, width_mm: 15, load_kn: 14.0 },
   });
   assert.equal(res.status, "compatible");
-  assert.equal(res.requiresEngineerVerification, true);
+  assert.equal(res.requiresCustomerVerification, true);
 });
 
 test("compatibility: critical mismatch disqualifies regardless of score", () => {
@@ -71,12 +71,12 @@ test("compatibility: sensor PNP vs NPN mismatch disqualifies", () => {
 });
 
 // --- RBAC & Mock Auth ---
-test("rbac: protects engineer and vendor routes", () => {
-  assert.equal(canAccessRoute("engineer", "/engineer/machines"), true);
-  assert.equal(canAccessRoute("engineer", "/vendor/inventory"), false);
+test("rbac: protects customer and vendor routes", () => {
+  assert.equal(canAccessRoute("customer", "/customer/machines"), true);
+  assert.equal(canAccessRoute("customer", "/vendor/inventory"), false);
   assert.equal(canAccessRoute("vendor", "/vendor/import"), true);
-  assert.equal(canAccessRoute("vendor", "/engineer/scan"), false);
-  assert.equal(canAccessRoute(null, "/engineer"), false);
+  assert.equal(canAccessRoute("vendor", "/customer/scan"), false);
+  assert.equal(canAccessRoute(null, "/customer"), false);
   assert.equal(canAccessRoute(null, "/login"), true);
 });
 

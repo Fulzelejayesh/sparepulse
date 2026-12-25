@@ -12,25 +12,25 @@ import type {
 
 export const SEED_USERS: (User & { demo_password: string })[] = [
   {
-    id: "usr-eng-1",
+    id: "usr-cst-1",
     name: "Rohan Deshmukh",
-    email: "engineer@sparepulse.demo",
+    email: "customer@sparepulse.demo",
     demo_password: "demo123",
-    role: "engineer",
+    role: "customer",
     organization: "Shree Ganesh Auto Works",
     cluster: "Hingna MIDC",
-    designation: "Senior Maintenance Engineer",
+    designation: "Senior Maintenance Lead",
     avatar_initials: "RD",
   },
   {
-    id: "usr-eng-2",
+    id: "usr-cst-2",
     name: "Priya Kulkarni",
-    email: "priya.eng@sparepulse.demo",
+    email: "priya.cust@sparepulse.demo",
     demo_password: "demo123",
-    role: "engineer",
+    role: "customer",
     organization: "Orange City Precision Pvt Ltd",
     cluster: "MIHAN",
-    designation: "Plant Reliability Engineer",
+    designation: "Plant Reliability Lead",
     avatar_initials: "PK",
   },
   {
@@ -57,6 +57,41 @@ export const SEED_USERS: (User & { demo_password: string })[] = [
     vendor_node_id: 4,
     avatar_initials: "AP",
   },
+  {
+    id: "usr-dlv-1",
+    name: "Sagar Kale",
+    email: "rider1@sparepulse.demo",
+    demo_password: "demo123",
+    role: "delivery",
+    organization: "SparePulse Neutral Fleet",
+    cluster: "Hingna MIDC",
+    designation: "Platform Rider (Leg 1 / Direct)",
+    avatar_initials: "SK",
+  },
+  {
+    id: "usr-dlv-2",
+    name: "Nilesh Verma",
+    email: "rider2@sparepulse.demo",
+    demo_password: "demo123",
+    role: "delivery",
+    organization: "SparePulse Neutral Fleet",
+    cluster: "MIHAN",
+    designation: "Independent Rider (Leg 2 / Direct)",
+    avatar_initials: "NV",
+  },
+];
+
+export const SEED_DELIVERY_HUBS = [
+  {
+    name: "Hingna Neutral Transfer Hub",
+    cluster: "Hingna MIDC",
+    address: "Plot H-14, Central Logistics Bay, Hingna MIDC, Nagpur 440016",
+    phone: "+91 7104 299100",
+    lat: 21.124,
+    lng: 78.991,
+    operating_hours: "08:00 - 22:00",
+    active: true,
+  },
 ];
 
 export const INITIAL_NODES: NodeItem[] = [
@@ -73,7 +108,7 @@ export const INITIAL_NODES: NodeItem[] = [
   { id: 11, name: "TechPulse Controls & Switchgear", node_type: "Repair Shop", cluster: "MIHAN", lat: 21.064, lng: 79.0352, phone: "+91 97650 31844", avg_response_mins: 12, verified: true, capabilities: ["parts", "repair"], reliability_score: 96, part_count: 0, total_units: 0 },
   { id: 12, name: "Butibori Textiles Maint. Cell", node_type: "Factory Storeroom", cluster: "Butibori MIDC", lat: 20.9375, lng: 78.9984, phone: "+91 7104 265301", avg_response_mins: 16, verified: true, capabilities: ["parts"], reliability_score: 91, part_count: 0, total_units: 0 },
   { id: 13, name: "Gondwana Power & Drive Traders", node_type: "Local Dealer", cluster: "Butibori MIDC", lat: 20.9312, lng: 79.0058, phone: "+91 98225 90117", avg_response_mins: 10, verified: true, capabilities: ["parts"], reliability_score: 94, part_count: 0, total_units: 0 },
-  { id: 14, name: "Sahyadri Polyfilms Engineering Store", node_type: "Factory Storeroom", cluster: "Butibori MIDC", lat: 20.928, lng: 78.9952, phone: "+91 7104 267840", avg_response_mins: 25, verified: true, capabilities: ["parts"], reliability_score: 90, part_count: 0, total_units: 0 },
+  { id: 14, name: "Sahyadri Polyfilms Customering Store", node_type: "Factory Storeroom", cluster: "Butibori MIDC", lat: 20.928, lng: 78.9952, phone: "+91 7104 267840", avg_response_mins: 25, verified: true, capabilities: ["parts"], reliability_score: 90, part_count: 0, total_units: 0 },
   { id: 15, name: "Kaveri Electro-Mech Repair Hub", node_type: "Repair Shop", cluster: "Butibori MIDC", lat: 20.941, lng: 79.0095, phone: "+91 94236 12809", avg_response_mins: 14, verified: false, capabilities: ["parts", "repair"], reliability_score: 89, part_count: 0, total_units: 0 },
 ];
 
@@ -173,7 +208,7 @@ export function buildSeedInventory(): InventoryItem[] {
       model_number: "6205DDU",
       manufacturer: "NSK",
       category: "Bearing",
-      description: "Unverified spec entry — confirm bore and load rating before install.",
+      description: "Unverified spec entry â€” confirm bore and load rating before install.",
       quantity: 2,
       unit_price_inr: 390,
       lead_time_hours: 3,
@@ -571,7 +606,7 @@ export function buildSeedInventory(): InventoryItem[] {
   ];
 
   return items.map((item, index) => {
-    const node = nodeMap.get(item.node_id)!;
+    const node = nodeMap.get(item.node_id ?? 1)!;
     return {
       ...item,
       id: index + 1,
@@ -601,7 +636,7 @@ export const SEED_MACHINES: Machine[] = [
       power_rating: "7.5 kW",
       current: "14.2 A",
       rpm: "4200 RPM",
-      operating_temperature: "20°C – 55°C",
+      operating_temperature: "20Â°C â€“ 55Â°C",
       capacity: "250mm chuck diameter",
       custom_fields: [
         { key: "coolant_pressure", label: "Coolant Pressure", value: "12", unit: "bar" },
@@ -701,7 +736,7 @@ export const SEED_MACHINES: Machine[] = [
       power_rating: "15 HP",
       current: "22 A",
       rpm: "1440 RPM",
-      operating_temperature: "25°C – 65°C",
+      operating_temperature: "25Â°C â€“ 65Â°C",
       capacity: "250 Metric Tons",
       custom_fields: [
         { key: "oil_grade", label: "Hydraulic Oil Grade", value: "ISO VG 68" },
@@ -768,7 +803,7 @@ export const SEED_MACHINES: Machine[] = [
       power_rating: "2 HP",
       current: "3.3 A",
       rpm: "1440 RPM",
-      operating_temperature: "15°C – 45°C",
+      operating_temperature: "15Â°C â€“ 45Â°C",
       capacity: "1200 cartons/hr",
       custom_fields: [
         { key: "belt_width", label: "Conveyor Width", value: "600", unit: "mm" },
@@ -820,7 +855,7 @@ export const SEED_MACHINES: Machine[] = [
       power_rating: "5 HP",
       current: "7.5 A",
       rpm: "1440 RPM",
-      operating_temperature: "5°C – 40°C",
+      operating_temperature: "5Â°C â€“ 40Â°C",
       capacity: "15 TR",
       custom_fields: [
         { key: "flow_rate", label: "Flow Rate", value: "180", unit: "LPM" },
@@ -861,7 +896,7 @@ export const SEED_REPAIR_SERVICES: RepairService[] = [
     vendor_node_id: 4,
     vendor_name: "Shree Sai Motor Rewinding & Spares",
     cluster: "Hingna MIDC",
-    title: "3-Phase AC Motor Rewinding & Balancing (1–15 HP)",
+    title: "3-Phase AC Motor Rewinding & Balancing (1â€“15 HP)",
     supported_categories: ["Motor", "Electrical"],
     supported_machines: ["Hydraulic Press", "Cooling System", "Conveyor System"],
     estimated_cost_min_inr: 3500,
@@ -952,13 +987,13 @@ export const SEED_PROCUREMENT_REQUESTS: ProcurementRequest[] = [
     manufacturer: "SKF",
     vendor_node_id: 2,
     vendor_name: "Nagpur Bearing & Belt House",
-    requester_user_id: "usr-eng-1",
+    requester_user_id: "usr-cst-1",
     requester_name: "Rohan Deshmukh",
     machine_id: "MCH-HNG-001",
     machine_name: "CNC Lathe Spindle Line 2",
     component_name: "Main Spindle Front Support Bearing",
     is_alternative: false,
-    engineer_verified: true,
+    customer_verified: true,
     quantity: 2,
     unit_price_inr: 450,
     total_price_inr: 900,
@@ -976,13 +1011,13 @@ export const SEED_PROCUREMENT_REQUESTS: ProcurementRequest[] = [
     manufacturer: "Pepperl+Fuchs",
     vendor_node_id: 5,
     vendor_name: "Hingna Automation & Pneumatics",
-    requester_user_id: "usr-eng-2",
+    requester_user_id: "usr-cst-2",
     requester_name: "Priya Kulkarni",
     machine_id: "MCH-MIH-003",
     machine_name: "Automated Packaging Conveyor",
     component_name: "Line Photo/Prox Gate Sensor",
     is_alternative: true,
-    engineer_verified: true,
+    customer_verified: true,
     quantity: 2,
     unit_price_inr: 1320,
     total_price_inr: 2640,
@@ -998,10 +1033,10 @@ export const SEED_REPAIR_REQUESTS: RepairRequest[] = [
   {
     id: "RPR-2001",
     service_id: "SRV-001",
-    service_title: "3-Phase AC Motor Rewinding & Balancing (1–15 HP)",
+    service_title: "3-Phase AC Motor Rewinding & Balancing (1â€“15 HP)",
     vendor_node_id: 4,
     vendor_name: "Shree Sai Motor Rewinding & Spares",
-    requester_user_id: "usr-eng-2",
+    requester_user_id: "usr-cst-2",
     requester_name: "Priya Kulkarni",
     machine_id: "MCH-BTB-004",
     machine_name: "Industrial Chiller Pump Unit",

@@ -28,7 +28,7 @@ export function HeaderSkeleton({ withAction = false }: { withAction?: boolean })
   );
 }
 
-export function EngineerOverviewSkeleton() {
+export function CustomerOverviewSkeleton() {
   return (
     <div className="space-y-6">
       <HeaderSkeleton />

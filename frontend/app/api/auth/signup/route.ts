@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { apiError } from "@/lib/serverHelpers";
-import type { UserRole } from "@/lib/types";
+import { writeAuditLog } from "@/lib/security";
 
 function makeInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -10,23 +10,36 @@ function makeInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+/**
+ * Security: Self-signup ALWAYS creates a standard 'customer' account.
+ * Callers cannot assign themselves 'vendor' or 'delivery' roles (those must
+ * be provisioned by an admin / seed script).
+ */
 export async function POST(req: Request) {
   try {
     const body = (await req.json()) as {
       email?: string;
       password?: string;
       name?: string;
-      role?: UserRole;
+      role?: string;
       organization?: string;
       cluster?: string;
       designation?: string;
-      vendor_node_id?: number;
     };
+
+    if (body.role && body.role !== "customer") {
+      return NextResponse.json(
+        {
+          error:
+            "Self-signup only allows 'customer' accounts. Vendor and delivery accounts must be provisioned by an administrator.",
+        },
+        { status: 403 }
+      );
+    }
 
     const email = (body.email || "").trim().toLowerCase();
     const password = body.password || "";
     const name = (body.name || "").trim();
-    const role: UserRole = body.role === "vendor" ? "vendor" : "engineer";
 
     if (!email || !password || !name) {
       return NextResponse.json(
@@ -46,7 +59,7 @@ export async function POST(req: Request) {
       email,
       password,
       email_confirm: true,
-      user_metadata: { name, role },
+      user_metadata: { name, role: "customer" },
     });
     if (cErr || !created.user) {
       return NextResponse.json(
@@ -55,17 +68,17 @@ export async function POST(req: Request) {
       );
     }
 
-    const appUserId = `usr-${role === "vendor" ? "vnd" : "eng"}-${Date.now().toString().slice(-6)}`;
+    const appUserId = `usr-cst-${crypto.randomUUID().slice(0, 8)}`;
     const profileRow = {
       id: created.user.id,
       app_user_id: appUserId,
       name,
       email,
-      role,
+      role: "customer" as const,
       organization: (body.organization || "").trim(),
       cluster: (body.cluster || "Hingna MIDC").trim(),
-      designation: (body.designation || (role === "vendor" ? "Store Manager" : "Maintenance Engineer")).trim(),
-      vendor_node_id: role === "vendor" ? body.vendor_node_id ?? null : null,
+      designation: (body.designation || "Maintenance Lead").trim(),
+      vendor_node_id: null,
       avatar_initials: makeInitials(name),
     };
 
@@ -74,6 +87,14 @@ export async function POST(req: Request) {
       await db.auth.admin.deleteUser(created.user.id).catch(() => undefined);
       throw pErr;
     }
+
+    await writeAuditLog(db, {
+      actorProfileId: created.user.id,
+      actorRole: "customer",
+      action: "auth.signup",
+      entityType: "profile",
+      entityId: created.user.id,
+    });
 
     return NextResponse.json(
       {
@@ -85,7 +106,6 @@ export async function POST(req: Request) {
           organization: profileRow.organization,
           cluster: profileRow.cluster,
           designation: profileRow.designation,
-          vendor_node_id: profileRow.vendor_node_id ?? undefined,
           avatar_initials: profileRow.avatar_initials,
         },
       },

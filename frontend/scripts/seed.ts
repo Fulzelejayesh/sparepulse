@@ -14,6 +14,7 @@ import { resolve } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import {
   INITIAL_NODES,
+  SEED_DELIVERY_HUBS,
   SEED_IMPORT_RECORDS,
   SEED_MACHINES,
   SEED_PROCUREMENT_REQUESTS,
@@ -58,10 +59,36 @@ const supabase = createClient(url, serviceKey, {
 async function seedUsers() {
   const { data: existingList } = await supabase.auth.admin.listUsers({ perPage: 200 });
   const byEmail = new Map((existingList?.users || []).map((u) => [u.email?.toLowerCase(), u]));
+  const { data: existingProfiles } = await supabase
+    .from("profiles")
+    .select("id, app_user_id, email");
+  const profileByAppId = new Map(
+    (existingProfiles || []).map((p) => [p.app_user_id, p])
+  );
 
   for (const u of SEED_USERS) {
     let authUser = byEmail.get(u.email.toLowerCase());
-    if (!authUser) {
+    const existingProfile = profileByAppId.get(u.id);
+
+    if (existingProfile && (!authUser || authUser.id !== existingProfile.id)) {
+      // Remove duplicate orphaned auth user if we just created one without a profile
+      if (authUser && authUser.id !== existingProfile.id) {
+        await supabase.auth.admin.deleteUser(authUser.id).catch(() => undefined);
+      }
+      // Reuse the migrated profile's auth user and update its email to the new renamed email
+      const { data: updatedAuth, error: uErr } = await supabase.auth.admin.updateUserById(
+        existingProfile.id,
+        {
+          email: u.email,
+          password: u.demo_password,
+          email_confirm: true,
+          user_metadata: { name: u.name, role: u.role },
+        }
+      );
+      if (uErr) throw new Error(`Failed updating auth user ${u.email}: ${uErr.message}`);
+      authUser = updatedAuth.user;
+      console.log(`Updated migrated auth user -> ${u.email}`);
+    } else if (!authUser) {
       const { data, error } = await supabase.auth.admin.createUser({
         email: u.email,
         password: u.demo_password,
@@ -175,6 +202,21 @@ async function main() {
     .from("sos_requests")
     .upsert(sosRows, { onConflict: "id" });
   if (sosErr) throw sosErr;
+
+  // 10. Neutral Delivery Hub (idempotent insert if none exist)
+  const { count: hubCount } = await supabase
+    .from("delivery_hubs")
+    .select("id", { count: "exact", head: true });
+  if (!hubCount || hubCount === 0) {
+    const { error: hubErr } = await supabase
+      .from("delivery_hubs")
+      .insert(SEED_DELIVERY_HUBS);
+    if (hubErr) {
+      console.warn("Delivery hub seed warning (run migration 002 first):", hubErr.message);
+    } else {
+      console.log(`Seeded ${SEED_DELIVERY_HUBS.length} neutral delivery hub(s).`);
+    }
+  }
 
   console.log("SparePulse seed completed successfully.");
 }

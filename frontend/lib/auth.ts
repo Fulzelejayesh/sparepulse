@@ -1,8 +1,18 @@
 import { SEED_USERS } from "./seedData";
 import type { AuthSession, User, UserRole } from "./types";
 
-// Demo credentials shown on /login (seeded into Supabase Auth via scripts/seed.ts).
-export const DEMO_CREDENTIALS = SEED_USERS.map((u) => ({
+const VISIBLE_DEMO_EMAILS = new Set([
+  "customer@sparepulse.demo",
+  "priya.cust@sparepulse.demo",
+  "vendor@sparepulse.demo",
+  "rider1@sparepulse.demo",
+]);
+
+// Demo credentials shown on /login (2 customers, 1 vendor, 1 delivery rider).
+// All 6 accounts remain seeded in Supabase Auth via scripts/seed.ts.
+export const DEMO_CREDENTIALS = SEED_USERS.filter((u) =>
+  VISIBLE_DEMO_EMAILS.has(u.email.toLowerCase())
+).map((u) => ({
   name: u.name,
   email: u.email,
   password: u.demo_password,
@@ -57,15 +67,20 @@ export async function logoutUser(): Promise<void> {
 }
 
 export function getDefaultRouteForRole(role: UserRole): string {
-  return role === "engineer" ? "/engineer" : "/vendor";
+  if (role === "vendor") return "/vendor";
+  if (role === "delivery") return "/delivery";
+  return "/customer";
 }
 
 export function canAccessRoute(role: UserRole | null, pathname: string): boolean {
-  if (pathname.startsWith("/engineer")) {
-    return role === "engineer";
+  if (pathname.startsWith("/customer")) {
+    return role === "customer";
   }
   if (pathname.startsWith("/vendor")) {
     return role === "vendor";
+  }
+  if (pathname.startsWith("/delivery")) {
+    return role === "delivery";
   }
   return true;
 }

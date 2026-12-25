@@ -1,6 +1,11 @@
 import type {
+  BlindRequestDto,
+  CategoryType,
   DealType,
+  DeliveryJobDto,
+  DeliveryJobStatus,
   ImportRecord,
+  IncomingMatchDto,
   InventoryDraftItem,
   InventoryItem,
   Machine,
@@ -8,6 +13,7 @@ import type {
   MachineDocument,
   MaintenanceRecord,
   NodeItem,
+  PartSpecs,
   ProcurementRequest,
   ProcurementStatus,
   RepairRequest,
@@ -68,7 +74,7 @@ export async function repoGetInventory(filter?: {
 }
 
 export async function repoCreateInventoryItem(
-  payload: InventoryDraftItem & { node_id: number }
+  payload: InventoryDraftItem & { node_id?: number | null }
 ): Promise<InventoryItem> {
   const data = await apiJson<{ item: InventoryItem }>("/api/inventory", {
     method: "POST",
@@ -385,4 +391,124 @@ export async function repoClaimSosRequest(sosId: number, nodeId: number): Promis
     body: JSON.stringify({ node_id: nodeId }),
   });
   return data.request;
+}
+
+// ---------- Blind Requests & Anonymous Delivery ----------
+export async function repoGetBlindRequests(): Promise<BlindRequestDto[]> {
+  const data = await apiJson<{ requests: BlindRequestDto[] }>("/api/blind-requests");
+  return data.requests;
+}
+
+export async function repoCreateBlindRequest(payload: {
+  machine_id: string;
+  category: CategoryType;
+  part_query?: string;
+  target_model?: string;
+  target_manufacturer?: string;
+  target_specs?: PartSpecs;
+  quantity: number;
+  urgency: "Line Stopped - Critical" | "High" | "Standard";
+  anonymous_delivery: boolean;
+  delivery_address?: string;
+  delivery_phone?: string;
+}): Promise<BlindRequestDto> {
+  const data = await apiJson<{ request: BlindRequestDto }>("/api/blind-requests", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  return data.request;
+}
+
+export async function repoConfirmBlindRequest(
+  requestId: string,
+  payload: {
+    delivery_address: string;
+    delivery_phone: string;
+    requester_rider_id?: string;
+  }
+): Promise<{
+  ok: boolean;
+  package_code: string;
+  effective_anonymous: boolean;
+  delivery_code?: string;
+}> {
+  return apiJson(`/api/blind-requests/${encodeURIComponent(requestId)}/confirm`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function repoGetIncomingMatches(): Promise<IncomingMatchDto[]> {
+  const data = await apiJson<{ matches: IncomingMatchDto[] }>("/api/blind-requests/incoming");
+  return data.matches;
+}
+
+export async function repoRespondToMatch(
+  matchId: string,
+  decision: "accept" | "decline",
+  require_anonymous?: boolean
+): Promise<{
+  ok: boolean;
+  status: string;
+  effective_anonymous?: boolean;
+  branding_warning?: boolean;
+  notice?: string;
+}> {
+  return apiJson(`/api/blind-requests/incoming/${encodeURIComponent(matchId)}/respond`, {
+    method: "POST",
+    body: JSON.stringify({ decision, require_anonymous }),
+  });
+}
+
+export async function repoAssignMatchToRider(
+  matchId: string,
+  riderId: string
+): Promise<{
+  ok: boolean;
+  already_assigned?: boolean;
+  package_code: string;
+  rider_name?: string;
+  effective_anonymous?: boolean;
+  pickup_handover_code?: string;
+}> {
+  return apiJson(`/api/blind-requests/incoming/${encodeURIComponent(matchId)}/assign-rider`, {
+    method: "POST",
+    body: JSON.stringify({ rider_id: riderId }),
+  });
+}
+
+// ---------- Delivery Portal ----------
+export async function repoGetDeliveryRiders(): Promise<
+  Array<{ id: string; name: string; cluster: string }>
+> {
+  const data = await apiJson<{
+    riders: Array<{ id: string; name: string; cluster: string }>;
+  }>("/api/delivery/riders");
+  return data.riders;
+}
+
+export async function repoGetDeliveryJobs(): Promise<DeliveryJobDto[]> {
+  const data = await apiJson<{ jobs: DeliveryJobDto[] }>("/api/delivery/jobs");
+  return data.jobs;
+}
+
+export async function repoUpdateDeliveryJobStatus(
+  jobId: string,
+  status: DeliveryJobStatus,
+  handover_code?: string
+): Promise<{ ok: boolean; job: { id: string; status: DeliveryJobStatus } }> {
+  return apiJson(`/api/delivery/jobs/${encodeURIComponent(jobId)}/status`, {
+    method: "POST",
+    body: JSON.stringify({ status, handover_code }),
+  });
+}
+
+export async function repoVerifyDeliveryQr(
+  jobId: string,
+  qr_token: string
+): Promise<{ ok: boolean; package_code: string; leg: string }> {
+  return apiJson(`/api/delivery/jobs/${encodeURIComponent(jobId)}/verify-qr`, {
+    method: "POST",
+    body: JSON.stringify({ qr_token }),
+  });
 }

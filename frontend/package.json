@@ -9,6 +9,7 @@
     "lint": "eslint",
     "seed": "npx tsx scripts/seed.ts",
     "test:engines": "npx tsx --test tests/engines.test.ts",
+    "test:security": "npx tsx --test tests/security-acceptance.test.ts",
     "test:api": "npx tsx scripts/test-backend.ts"
   },
   "dependencies": {

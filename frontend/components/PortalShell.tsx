@@ -11,7 +11,7 @@ interface PortalShellProps {
   children: ReactNode;
 }
 
-// Persistent navbar now lives in app/engineer/layout.tsx & app/vendor/layout.tsx
+// Persistent navbar now lives in app/customer/layout.tsx & app/vendor/layout.tsx
 // so the sliding active pill never unmounts or snaps during route transitions.
 export default function PortalShell({
   title,

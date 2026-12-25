@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "./AuthContext";
 import {
-  EngineerOverviewSkeleton,
+  CustomerOverviewSkeleton,
   ImportSkeleton,
   InventorySkeleton,
   ListCardsSkeleton,
@@ -42,12 +42,18 @@ interface NavItem {
   match?: string[];
 }
 
-const ENGINEER_NAV: NavItem[] = [
-  { href: "/engineer", label: "Overview", icon: LayoutDashboard, exact: true },
-  { href: "/engineer/machines", label: "Machines", icon: Cpu },
-  { href: "/engineer/repairs", label: "Repairs", icon: Wrench },
-  { href: "/engineer/requests", label: "Requests", icon: ClipboardList },
-  { href: "/engineer/sos", label: "SOS", icon: Radio },
+const CUSTOMER_NAV: NavItem[] = [
+  { href: "/customer", label: "Overview", icon: LayoutDashboard, exact: true },
+  { href: "/customer/machines", label: "Machines", icon: Cpu },
+  { href: "/customer/blind-request", label: "Blind", icon: Package },
+  { href: "/customer/listings", label: "Listings", icon: Upload },
+  { href: "/customer/incoming", label: "Incoming", icon: Inbox },
+  { href: "/customer/repairs", label: "Repairs", icon: Wrench },
+  { href: "/customer/requests", label: "Requests", icon: ClipboardList },
+];
+
+const DELIVERY_NAV: NavItem[] = [
+  { href: "/delivery", label: "Jobs", icon: Package, exact: true },
 ];
 
 const VENDOR_NAV: NavItem[] = [
@@ -90,7 +96,12 @@ export default function PortalNavbarLayout({
   const [confirmLogout, setConfirmLogout] = useState(false);
   const tooltipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const navItems = requiredRole === "engineer" ? ENGINEER_NAV : VENDOR_NAV;
+  const navItems =
+    requiredRole === "customer"
+      ? CUSTOMER_NAV
+      : requiredRole === "delivery"
+        ? DELIVERY_NAV
+        : VENDOR_NAV;
 
   const isActive = useCallback(
     (item: NavItem) => {
@@ -181,14 +192,14 @@ export default function PortalNavbarLayout({
 
   if (!ready || !user) {
     const renderRouteSkeleton = () => {
-      if (pathname.startsWith("/engineer/scan")) return <ScanSkeleton />;
-      if (pathname.startsWith("/engineer/machines")) return <MachinesSkeleton />;
+      if (pathname.startsWith("/customer/scan")) return <ScanSkeleton />;
+      if (pathname.startsWith("/customer/machines")) return <MachinesSkeleton />;
       if (pathname.endsWith("/settings")) return <SettingsSkeleton />;
       if (pathname.startsWith("/vendor/inventory")) return <InventorySkeleton />;
       if (pathname.startsWith("/vendor/import")) return <ImportSkeleton />;
       if (pathname.startsWith("/vendor/requests")) return <ListCardsSkeleton withTabs />;
       if (pathname === "/vendor") return <VendorOverviewSkeleton />;
-      if (pathname === "/engineer") return <EngineerOverviewSkeleton />;
+      if (pathname === "/customer") return <CustomerOverviewSkeleton />;
       return <ListCardsSkeleton />;
     };
 
@@ -222,7 +233,7 @@ export default function PortalNavbarLayout({
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F4F6F9] dark:bg-[#0B0E14] text-[#12161F] dark:text-slate-100">
-      {/* Persistent Top Navbar — never unmounts on route switch */}
+      {/* Persistent Top Navbar â€” never unmounts on route switch */}
       <header className="sticky top-0 z-40 px-4 sm:px-6 lg:px-8 pt-3.5 pb-2 bg-[#F4F6F9]/85 dark:bg-[#0B0E14]/85 backdrop-blur-md">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
           <Link
@@ -288,9 +299,9 @@ export default function PortalNavbarLayout({
               </Link>
             )}
 
-            {requiredRole === "engineer" && (
+            {requiredRole === "customer" && (
               <Link
-                href="/engineer/scan"
+                href="/customer/scan"
                 title="Scan machine QR"
                 aria-label="Scan machine QR"
                 className="w-9 h-9 rounded-full bg-[#D9232D] hover:bg-[#B91C1C] text-white flex items-center justify-center shadow-xs transition-colors"
